@@ -17,6 +17,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { subtract } from './amounts.js';
+import { foodKey, sameFood } from './home-stock.js';
 
 const KINDS = ['荤', '素', '汤', '主食', '凉菜', '小食'];
 const DISH_KINDS = new Set(['荤', '素', '凉菜']); // what "四菜" counts
@@ -138,8 +139,10 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
 
   // ---------- what the menu needs and when to start what ----------
   const hhmm = m => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((m % 60) + 60) % 60).padStart(2, '0')}`;
-  const match = (inStock, i) => inStock.filter(p => (i.foodId && p.foodId === i.foodId) || p.name.includes(i.name) || i.name.includes(p.name))
-    .sort((a, b) => a.daysLeft - b.daysLeft)[0];
+  // Same food = the same food-library id, or the same name after synonyms (青瓜 = 黄瓜), or one name inside the other.
+  const matches = (inStock, i) => inStock.filter(p => (i.foodId && p.foodId === i.foodId) || sameFood(p.name, i.name))
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+  const match = (inStock, i) => matches(inStock, i)[0];
   function shopping(dishes) {
     const inStock = stock.pantry().items;
     const gone = stock.recentlyGone(30);
@@ -147,7 +150,7 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
     for (const d of dishes) for (const i of d.ingredients) {
       const hit = match(inStock, i);
       const status = hit && !i.buy ? 'have'
-        : i.buy || gone.some(g => (i.foodId && g.foodId === i.foodId) || g.name === i.name) ? 'buy' : 'check';
+        : i.buy || gone.some(g => (i.foodId && g.foodId === i.foodId) || foodKey(g.name) === foodKey(i.name)) ? 'buy' : 'check';
       const key = status + '|' + (hit?.id ?? i.name);
       const line = lines.get(key) ?? { status, name: hit && status === 'have' ? hit.name : i.name, for: [],
         ...(status === 'have' ? { quantity: hit.quantity, daysLeft: hit.daysLeft, itemId: hit.id } : {}),
@@ -308,17 +311,21 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
         const inStock = stock.pantry().items;
         for (const d of marked.filter(x => x.cooked)) for (const i of d.ingredients) {
           if (i.buy) continue; // bought for this dish; it was never in the fridge record
-          const hit = match(inStock, i);
-          const live = hit && stock.itemRow(hit.id);
+          // Several batches of this food: the one that goes off first is taken, and the result says so.
+          const live = matches(inStock, i).map(p => stock.itemRow(p.id)).find(Boolean);
           if (!live) continue; // not recorded, or already used up by an earlier dish
+          const left = matches(inStock, i).filter(p => stock.itemRow(p.id)).length;
+          const batch = left > 1 ? { picked: 'soonest', of: left } : null;
           const res = i.amount ? subtract(live.quantity, i.amount) : null;
           if (res) {
-            const out = stock.useRow(live, res.left ? res.text : '', `做${d.name}用了 ${i.amount}`, by);
-            (out.usedUp ? pantry.usedUp : pantry.deducted).push({ name: live.name, dish: d.name, used: i.amount, before: live.quantity, left: out.remaining ?? undefined });
+            const out = stock.useRow(live, res.left ? res.text : '', `做${d.name}用了 ${i.amount}`, by, batch);
+            (out.usedUp ? pantry.usedUp : pantry.deducted).push({ name: live.name, dish: d.name, used: i.amount, before: live.quantity, left: out.remaining ?? undefined,
+              ...(batch ? { batch: `共 ${batch.of} 批，扣的是最先到期的那批` } : {}) });
           } else if (!STAPLE.test(i.name)) {
             const base = live.quantity.replace(/（[^（]*待确认）$/, '');
-            stock.useRow(live, `${base}（做${d.name}用过，剩多少待确认）`.slice(0, 60), `做${d.name}用了 ${i.amount || '一些'}`, by);
-            pantry.toCheck.push({ name: live.name, dish: d.name, used: i.amount || undefined, before: base });
+            stock.useRow(live, `${base}（做${d.name}用过，剩多少待确认）`.slice(0, 60), `做${d.name}用了 ${i.amount || '一些'}`, by, batch);
+            pantry.toCheck.push({ name: live.name, dish: d.name, used: i.amount || undefined, before: base,
+              ...(batch ? { batch: `共 ${batch.of} 批，标的是最先到期的那批` } : {}) });
           }
         }
       }
