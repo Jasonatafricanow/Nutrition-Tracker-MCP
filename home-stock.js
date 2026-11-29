@@ -51,6 +51,21 @@ export const SHELF_LIFE = [
   { re: /剩菜|熟食|卤|米饭/, fridge: 2, room: 0, freezer: 30, home: 'fridge' },
 ];
 const OTHER_FOOD = { fridge: 7, room: 3, freezer: 60, home: 'fridge' };
+
+// What kind of food, from its name, to group the fridge list. First match wins, so the order settles the
+// tricky names: 蛋糕 is a snack not an egg, 鸡蛋小油条 a staple, 鸡毛菜 a vegetable, 李子柒螺蛳粉 a staple.
+export const FOOD_CATEGORIES = [
+  ['调料', /酱油|生抽|老抽|蚝油|醋|料酒|味精|鸡精|调料|香料|花椒|八角|桂皮|豆瓣酱|辣椒酱|番茄酱|芝麻酱|淀粉|白糖|冰糖|红糖|蜂蜜|食盐|^盐$/],
+  ['饮料', /啤酒|红酒|白酒|葡萄酒|黄酒|清酒|精酿|饮用水|天然水|矿泉水|纯净水|苏打水|气泡水|椰子水|椰汁|果汁|汽水|可乐|雪碧|饮料|咖啡|茶饮|奶茶|豆浆/],
+  ['零食', /蛋糕|泡芙|饼干|锅巴|辣条|薯片|巧克力|冰淇淋|雪糕|糖葫芦|糖果|果冻|坚果|瓜子|海苔|零食|小贝|蛋挞|布丁|薯条/],
+  ['熟食', /剩菜|熟食|卤味|卤肉|凉拌|双档|大杂烩|乳黄瓜|香干|米饭|盒饭|便当|炒饭/],
+  ['主食', /小面|面条|挂面|拉面|乌冬|意面|方便面|螺蛳粉|米粉|米线|河粉|粉丝|饺|馄饨|抄手|包子|芝麻包|馒头|花卷|油条|三明治|吐司|面包|大米|小米|年糕|汤圆|燕麦|麦片/],
+  ['蛋奶豆制品', /牛奶|鲜奶|牛乳|酸奶|发酵乳|优格|乳酪|奶酪|黄油|鸡蛋|鸭蛋|鹌鹑蛋|鲜蛋|皮蛋|咸蛋|^蛋$|豆腐|豆皮|豆干|腐竹|百叶/],
+  ['水果', /莓|葡萄|提子|苹果|梨|桃|李|杏|枣|橙|橘|桔|柑|柚|柠檬|香蕉|芒果|猕猴桃|奇异果|西瓜|哈密瓜|甜瓜|菠萝|凤梨|榴莲|荔枝|龙眼|樱桃|车厘子|石榴|柿|水果/],
+  ['蔬菜', /菜|葱|姜|蒜|椒|瓜|茄|豆角|四季豆|豌豆|毛豆|番茄|萝卜|土豆|薯|芋|山药|南瓜|洋葱|菇|菌|木耳|笋|藕|芹|苋|蒿|西兰花|豆芽|韭|玉米/],
+  ['肉禽水产', /鸡|鸭|鹅|猪|牛|羊|肉|排骨|肝|肠|火腿|培根|腩|翅|鱼|虾|蟹|贝|海鲜|蛤|鱿|蚝|海参/],
+];
+export const foodCategory = name => (FOOD_CATEGORIES.find(([, re]) => re.test(foodKey(name))) ?? ['其他'])[0];
 const DAY = 86400000;
 const shelfRule = name => SHELF_LIFE.find(r => r.re.test(foodKey(name))) ?? OTHER_FOOD;
 const storageOf = v => {
@@ -257,7 +272,7 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
     const items = rows.map(r => ({ id: r.id, name: r.name, quantity: r.quantity,
       originalQuantity: r.original_quantity && r.original_quantity !== r.quantity ? r.original_quantity : undefined,
       storage: STORAGE[r.storage ?? shelfRule(r.name).home], storageAssumed: r.storage ? undefined : true,
-      addedOn: r.added_date, expiresOn: r.expires_date,
+      category: foodCategory(r.name), addedOn: r.added_date, expiresOn: r.expires_date,
       expiryBasis: r.expiry_basis, daysLeft: daysBetween(t, r.expires_date), status: r.status, note: r.note ?? undefined,
       foodId: r.food_id ?? undefined, addedBy: r.added_by ?? undefined, lastChange: r.last_at ? { at: r.last_at, by: r.last_by ?? undefined } : undefined }));
     const inStock = items.filter(i => i.status === 'in');

@@ -103,8 +103,14 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
     if (!Number.isInteger(n) || n < 0 || n > max) throw Error(`${field} must be 0–${max} minutes`);
     return n;
   };
-  function cleanDish(raw, id) {
+  // light: a dish only reported as cooked (no menu): ingredients and the cooking guide may be left out.
+  function cleanDish(raw, id, { light = false } = {}) {
     if (!raw || typeof raw !== 'object') throw Error('each dish must be an object');
+    // Agents pass the cookbook id they just read as recipeId; with nothing else to go on, it means fromRecipe.
+    if (!raw.fromRecipe && /^kr_/.test(raw.recipeId ?? '') && !(Array.isArray(raw.ingredients) && raw.ingredients.length)) {
+      const { recipeId, ingredients, ...rest } = raw;
+      raw = { ...rest, fromRecipe: recipeId };
+    }
     if (raw.fromRecipe) {
       // A saved household dish, whole; anything given next to it (say a different amount) overrides that field.
       const r = q('SELECT * FROM kitchen_recipes WHERE id=? AND removed_at IS NULL').get(text(raw.fromRecipe, 80));
@@ -115,8 +121,9 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
     const name = text(raw.name, 40);
     if (!name) throw Error('each dish needs a name');
     if (!KINDS.includes(raw.kind)) throw Error(`「${name}」kind must be one of ${KINDS.join('/')}`);
-    if (!Array.isArray(raw.ingredients) || !raw.ingredients.length || raw.ingredients.length > 20) throw Error(`「${name}」needs 1–20 ingredients`);
-    const ingredients = raw.ingredients.map(i => {
+    const given = Array.isArray(raw.ingredients) ? raw.ingredients : light && raw.ingredients == null ? [] : null;
+    if (!given || (!light && !given.length) || given.length > 20) throw Error(`「${name}」needs 1–20 ingredients`);
+    const ingredients = given.map(i => {
       const n = text(i?.name, 30);
       if (!n) throw Error(`「${name}」has an ingredient without a name`);
       return { name: n, ...(i.amount ? { amount: text(i.amount, 30) } : {}), ...(i.foodId ? { foodId: text(i.foodId, 80) } : {}),
@@ -127,7 +134,7 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
     const guide = {};
     for (const k of ['heat', 'seasoning', 'doneness']) {
       const v = text(raw[k], 200);
-      if (!v && ['荤', '素', '汤'].includes(raw.kind)) throw Error(`「${name}」needs ${k} (火候 / 调味先后 / 熟度判断)`);
+      if (!v && !light && ['荤', '素', '汤'].includes(raw.kind)) throw Error(`「${name}」needs ${k} (火候 / 调味先后 / 熟度判断)`);
       if (v) guide[k] = v;
     }
     const steps = Array.isArray(raw.steps) ? raw.steps.slice(0, 12).map(s => text(s, 160)).filter(Boolean) : [];
@@ -297,7 +304,7 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
       } else {
         if (!Array.isArray(dishes) || !dishes.length || dishes.length > 10) throw Error('cooked needs menuId, or dishes (1–10) that were cooked');
         const id = 'menu_' + randomUUID(), t = now().toISOString();
-        const clean = dishes.map((d, i) => cleanDish(d, `d${i + 1}`));
+        const clean = dishes.map((d, i) => cleanDish(d, `d${i + 1}`, { light: true }));
         q('INSERT INTO menus(id,date,slot,serve_at,diners,want_json,burners,dishes_json,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
           .run(id, day, '', '18:30', '', '{}', 2, JSON.stringify(clean), 'draft', t, t);
         row = getMenu(id);
