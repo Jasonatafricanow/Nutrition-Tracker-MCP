@@ -2,6 +2,9 @@
 
 A local-first, Agent-first nutrition and everyday health ledger for private personal or trusted household NAS use. The host Agent understands the conversation; Nutrition Tracker validates, records, corrects and summarizes data. No embedded LLM, no automatic diagnosis, and no requirement to track every gram.
 
+<p align="center"><img src="assets/dashboard-preview.jpg" alt="Nutrition Tracker dashboard: remaining calories, macros, readiness score and supplements for the day" width="760"></p>
+<p align="center"><sub>Local dashboard with demo data: daily allowance, macros, body state and supplement checklist.</sub></p>
+
 **Default interface: 2 MCP tools, 3 read intents, 5 write intents.** The default `MCP_TOOL_SURFACE=everyday` is a *product contract*, not a generic access gateway to every underlying engine feature.
 
 ## Everyday Agent contract
