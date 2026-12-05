@@ -10,7 +10,7 @@ A local-first, Agent-first nutrition and everyday health ledger for private pers
 <p align="center"><img src="assets/dashboard-preview.jpg" alt="Nutrition Tracker dashboard: remaining calories, macros, readiness score and supplements for the day" width="760"></p>
 <p align="center"><sub>Local dashboard with demo data: daily allowance, macros, body state and supplement checklist.</sub></p>
 
-- **Small by design.** Two MCP tools carry three read and five write intents; the broader engine catalog stays behind an explicit opt-in so ordinary chat cannot reach it.
+- **Small by design.** Two MCP tools carry three read and five write intents; the broader engine catalog is exposed only when a deployment explicitly opts in.
 - **Corrections, not overwrites.** Every fix updates the original meal with revision history, and idempotent receipts keep retries from double-logging.
 - **Unknown stays unknown.** Missing measurement days are not zeros, estimates stay labeled, and photo estimates are saved only after the user approves them.
 
