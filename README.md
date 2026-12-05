@@ -23,6 +23,8 @@ npm start    # dashboard at http://127.0.0.1:3456; hosts run `node server.js` ov
 
 **Default interface: 2 MCP tools, 3 read intents, 5 write intents.** The default `MCP_TOOL_SURFACE=everyday` is a *product contract*, not a generic access gateway to every underlying engine feature.
 
+One-page architecture map (module dependencies, interface contracts, pitfalls already hit): [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Everyday Agent contract
 
 | Tool | Intent | User task |
