@@ -1,6 +1,25 @@
 # Nutrition Tracker MCP
 
+[![CI](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node.js](https://img.shields.io/badge/node-%E2%89%A522.13-339933?logo=node.js&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP-2%20tools-555)
+
 A local-first, Agent-first nutrition and everyday health ledger for private personal or trusted household NAS use. The host Agent understands the conversation; Nutrition Tracker validates, records, corrects and summarizes data. No embedded LLM, no automatic diagnosis, and no requirement to track every gram.
+
+<p align="center"><img src="assets/dashboard-preview.jpg" alt="Nutrition Tracker dashboard: remaining calories, macros, readiness score and supplements for the day" width="760"></p>
+<p align="center"><sub>Local dashboard with demo data: daily allowance, macros, body state and supplement checklist.</sub></p>
+
+- **Small by design.** Two MCP tools carry three read and five write intents; the broader engine catalog is exposed only when a deployment explicitly opts in.
+- **Corrections, not overwrites.** Every fix updates the original meal with revision history, and idempotent receipts keep retries from double-logging.
+- **Unknown stays unknown.** Missing measurement days are not zeros, estimates stay labeled, and photo estimates are saved only after the user approves them.
+
+~~~sh
+npm ci
+npm start    # dashboard at http://127.0.0.1:3456; hosts run `node server.js` over stdio
+~~~
+
+---
 
 **Default interface: 2 MCP tools, 3 read intents, 5 write intents.** The default `MCP_TOOL_SURFACE=everyday` is a *product contract*, not a generic access gateway to every underlying engine feature.
 
