@@ -1,7 +1,8 @@
 /**
  * Everyday Agent product contract.
  *
- * Six read intents and eleven write intents (recipes/meal plans added 2026-11-15). This file is a thin,
+ * Every everyday intent (13 reads, 16 writes). Which of them an Agent is SHOWN is decided by
+ * everyday-packs.js (default: the core 3 reads + 6 writes). This file is a thin,
  * deterministic routing adapter over the existing source-of-truth engine:
  * no new calculator, tables, health inference or photo shortcut.
  *

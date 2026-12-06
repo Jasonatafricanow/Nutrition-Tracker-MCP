@@ -17,10 +17,11 @@ import { z } from "zod";
 import { startRemoteMcp } from "./remote-mcp.js";
 import { createHousehold } from "./household.js";
 import { createAgentInterface } from "./agent-interface.js";
-import { createEverydayInterface, EVERYDAY_READS, EVERYDAY_WRITES } from "./everyday-interface.js";
-import { scopedEveryday } from "./clients.js";
+import { createEverydayInterface } from "./everyday-interface.js";
+import { scopedEveryday, SCOPES } from "./clients.js";
+import { parsePacks, visibleSurface, limitEveryday, queryDescription, executeDescription, pickShape } from "./everyday-packs.js";
 import { COMPACT_AGENT_WORKFLOW } from "./compact-agent-workflow.js";
-import { EVERYDAY_AGENT_WORKFLOW } from "./everyday-agent-workflow.js";
+import { everydayWorkflow } from "./everyday-agent-workflow.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEMO = process.argv.includes("--demo");
@@ -31,6 +32,19 @@ const DB_PATH = process.env.DB_PATH || path.join(__dirname, DEMO ? "macro_demo.d
 const USE_STDIO = !process.stdin.isTTY && !process.argv.includes("--no-stdio");
 
 const log = (...a) => console.error("[Nutrition Tracker MCP]", ...a); // stdout 留给 MCP 协议
+// Which everyday packs an Agent is shown (everyday-packs.js). Default: the core only.
+const EVERYDAY_PACKS = parsePacks(process.env.NUTRITION_EVERYDAY_PACKS);
+// Input fields that only some intents use; a field is left out of the schema when none of them is shown.
+const QUERY_FIELD_USES = {
+  query:['recipes','cookbook'], recipeId:['recipes','cookbook'], fromDate:['plan','shopping'], toDate:['plan','shopping'],
+  includeLogged:['shopping'], includeGone:['pantry'], days:['workouts','timeline'], menuId:['menu'],
+};
+const ARG_FIELD_USES = {
+  name:['recipe_save'], servings:['recipe_save','plan_set','plan_log'], steps:['recipe_save'], recipeId:['recipe_save','plan_set'],
+  entryId:['plan_remove','plan_log'], replace:['plan_set'], aliases:['food_add'], state:['food_add'],
+  p:['food_add'], c:['food_add'], f:['food_add'], dataSource:['food_add'], reviewedCandidateIds:['food_add'],
+  confirmDistinct:['food_add'], label:['food_add'],
+};
 const engine = createEngine(DB_PATH, { demo: DEMO });
 const household = process.env.HOUSEHOLD_CONFIG ? createHousehold({
   configPath: path.resolve(process.env.HOUSEHOLD_CONFIG),
@@ -277,7 +291,9 @@ function createMcpServer(client={name:'local',scope:'full'}) {
   // Only the everyday surface knows scopes; a kitchen-only bot never gets the low-level tools.
   if(client.scope!=='full'&&surface!=='everyday')throw Error('scoped MCP clients need MCP_TOOL_SURFACE=everyday');
   const compact=createAgentInterface({engine,household,usda,openFoodFacts});
-  const everyday=scopedEveryday(createEverydayInterface(compact),client);
+  // What this Agent is SHOWN: the enabled packs (core by default), or a scoped client's own scope.
+  const shown=visibleSurface(EVERYDAY_PACKS,SCOPES[client.scope]);
+  const everyday=limitEveryday(scopedEveryday(createEverydayInterface(compact),client),shown);
   const fullSurface=surface==='full';
   const mcp = new McpServer({ name: "nutrition-tracker-mcp", version: "5.5.0-household.0" });
 
@@ -287,9 +303,9 @@ function createMcpServer(client={name:'local',scope:'full'}) {
   };
   if (surface==='everyday') {
     mcp.registerTool('nutrition_query', {
-      description:'Everyday nutrition reads. summary = today or observed-data 7d/30d report; meals = a dated meal ledger for review/correction; foods = one batch of 1–6 LOCAL food names; recipes = saved recipes with per-serving nutrition (recipeId for one); plan = meal plan for fromDate..toDate with targets, logged intake and gap; shopping = merged ingredient list for unlogged plan entries; pantry = what is in the fridge now, soonest to expire first (includeGone for used/discarded); meds = the medicine cabinet and, per member, last dose / next allowed time; workouts = what each member did this week and recently (from statebar); timeline = per member, symptoms (appeared/eased/gone, from statebar) and doses side by side in time order with doseId/episodeId and only user-stated links (memberId = only that member; nearness in time means nothing); kitchen = what there is to cook with: fridge (soonest to expire), recently used up, dishes eaten in the last 7 days, the stated household preferences, open menus — read it before proposing a menu; menu = one menu (menuId) with dishes, what to buy / check at home / already have, prep-and-stove timeline and warnings; cookbook = the household kept dishes (recipeId for one, query to filter) — put one in a menu as {fromRecipe: recipeId}. For specialist tools use the opt-in compact/full profile.',
-      inputSchema:{
-        view:z.enum(EVERYDAY_READS).default('summary'),
+      description:queryDescription(shown),
+      inputSchema:pickShape({
+        view:shown.reads.includes('summary')?z.enum(shown.reads).default('summary'):z.enum(shown.reads),
         memberId:z.string().optional().describe('Member attribution in household mode, required for personal 7d/30d report'),
         period:z.enum(['today','7d','30d']).default('today').describe('Only summary uses 7d/30d; missing records stay unknown'),
         focus:z.enum(['daily','food','health']).default('daily').describe('Today summary category'),
@@ -304,14 +320,14 @@ function createMcpServer(client={name:'local',scope:'full'}) {
         includeGone:z.boolean().optional().describe('pantry: also list used-up and discarded items'),
         days:z.number().int().min(1).max(90).optional().describe('workouts: how many days back, default 14; timeline: default 7, at most 60'),
         menuId:z.string().optional().describe('menu: which menu')
-      }
+      },QUERY_FIELD_USES,shown.reads)
     },compactCall(everyday.query));
     mcp.registerTool('nutrition_execute', {
-      description:'Sixteen user intents only: meal (text estimate by default; source=measured for foodId-based weighed entry), correct (name or ID), health (checkin or typed observation), photo_stage (DRAFT preview only), photo_confirm (after explicit one-time user approval), photo_discard (close one specified unconfirmed draft; does not book or delete ledger entries), recipe_save (name, servings, items=[{foodId,weightGrams}] for the WHOLE batch, steps?; recipeId to replace), plan_set (date, mealSlot, recipeId, servings, replace?; future dates allowed), plan_remove (entryId, unlogged only), plan_log (entryId, requestId, servings? actually eaten; books the entry split into ingredients, not for future dates), food_add (name, aliases?, state raw|cooked|as_sold, p/c/f per 100g, dataSource, requestId; server checks similar foods first and only adds after reviewedCandidateIds+confirmDistinct; daily cap) — or, for a packaged product whose nutrition label the user showed, food_add with label={brand,name,variant?,aliases?,netAmount?,unit g|ml,basis per100|perServing,servingAmount?,energyKj (as printed),p,c,f,barcode?} and requestId: booked kcal then come from the label energy, the food is shared by the whole household, the same product returns the existing foodId; skip unreadable labels. Showing a label is not eating it and not a pantry add, pantry (action add|use|discard|edit: add items=[{name,quantity as said,shelfLifeDays? or expiresOn?}] from a receipt or a sentence; use name|itemId + remaining in the user words, empty = used up), med (action save (default): one medicine in the household cabinet: name, aliases?, ingredient? (active ingredient), strength?, form? 普通|缓释|控释|肠溶|其他, forMembers?, dose, minIntervalHours?, maxPerDay?, ruleSource? 说明书|医嘱|用户说, expiresOn? YYYY-MM(-DD) — read off the box/leaflet, never guess a rule; action link: doseId + episodeId|symptom + userWords (quote the user saying this dose was for that symptom) + requestId; action unlink: linkId; action fix: doseId (from the timeline) + userWords quoting the user correction + amount? takenAt? medication? (only what the user corrected); action remove: doseId + userWords, when the user says that dose did not happen or was recorded twice. New doses TAKEN and symptoms are not written here, they come from statebar; to fill in a box registered after its doses were said, med save with the same name or medicationId (left-out fields keep their old values) — earlier doses then match it; a box photographed or saved is not a dose), menu (action draft: dishes=[{name,kind 荤|素|汤|主食|凉菜|小食,recipeId?,ingredients=[{name,amount?,foodId?,buy? true only when the user said there is none}],prepMin,cookMin,appliance? 灶|蒸锅|电饭煲|烤箱|空气炸锅|无,heat,seasoning,doneness,steps?}], date?, mealSlot?, serveAt HH:MM, diners? e.g. 两大一小, want?={dishes,soups,must:[dish names the user asked for]}, burners?, requestId → returns menuId, shopping (buy / checkAtHome / have), timeline and warnings; a draft is not cooked and moves nothing; action swap: menuId + dishId + dish (one replacement; the rest stay as they are); action confirm: menuId, plan?=[{memberId,dishId,servings}] for dishes with a saved recipe; action cooked: only when the user says it was made — menuId + dishIds? (the dishes made; default all), or dishes=[...] when there was no menu; the fridge loses what those dishes used (subtractable amounts taken off, the rest marked 剩多少待确认 in pantry.toCheck), deduct:false to skip; each person books what they ate; action discard: menuId), kitchen_recipe (the household cookbook: action save: menuId + dishId of a dish the user approved and wants kept, or dish={...same shape as a menu dish}; recipeId to replace a kept dish; action remove: recipeId), kitchen_pref (action add: kind avoid_main (不做正菜)|not_default (不默认上)|note, text — only preferences the user stated; action remove: prefId). Open drafts remain reminders until the user confirms or clearly asks to dismiss that draft; never auto-discard. Underlying engine still verifies provenance, versions and idempotency.',
+      description:executeDescription(shown),
       inputSchema:{
         memberId:z.string().optional().describe('Member attribution, not separate authentication'),
-        operation:z.enum(EVERYDAY_WRITES),
-        args:z.object({
+        operation:z.enum(shown.writes),
+        args:z.object(pickShape({
           mealSlot:z.string().optional(),source:z.enum(['text','measured','receipt','photo']).optional().describe('meal: text|measured; pantry add: text|receipt|photo'),
           items:z.array(z.object({
             name:z.string().optional(),foodId:z.string().optional(),
@@ -351,7 +367,7 @@ function createMcpServer(client={name:'local',scope:'full'}) {
             p:z.number().min(0),c:z.number().min(0),f:z.number().min(0),barcode:z.string().optional(),
             pieces:z.number().int().min(2).optional().describe('how many pieces in the pack, as printed (6 个装)')
           }).optional().describe('food_add from a package nutrition label: values as printed on the label basis; kcal booked from the label energy'),
-        }).passthrough().default({}).describe('For photo_stage/confirm, use the existing estimate_meal_photo MCP Prompt: estimate/matches or draftId/confirmed/confirmationEvidence/decisions; never commit without approval. photo_discard takes only draftId and requires explicit user intent to dismiss that draft'),
+        },ARG_FIELD_USES,shown.writes)).passthrough().default({}).describe('For photo_stage/confirm, use the existing estimate_meal_photo MCP Prompt: estimate/matches or draftId/confirmed/confirmationEvidence/decisions; never commit without approval. photo_discard takes only draftId and requires explicit user intent to dismiss that draft'),
         includeContext:z.boolean().default(true).describe('Include short updated context after routine writes')
       }
     },compactCall(everyday.execute));
@@ -468,7 +484,7 @@ function createMcpServer(client={name:'local',scope:'full'}) {
     title:'Agent-first nutrition logging workflow',
     description:'Route text meals, photos, corrections and external food search into validated MCP operations.'
   },async()=>({description:fullSurface?AGENT_WORKFLOW_VERSION:surface==='compact'?'nutrition.compact_workflow.v1':'nutrition.everyday_workflow.v1',
-    messages:[{role:'user',content:{type:'text',text:fullSurface?AGENT_WORKFLOW:surface==='compact'?COMPACT_AGENT_WORKFLOW:EVERYDAY_AGENT_WORKFLOW}}]}));
+    messages:[{role:'user',content:{type:'text',text:fullSurface?AGENT_WORKFLOW:surface==='compact'?COMPACT_AGENT_WORKFLOW:everydayWorkflow(shown)}}]}));
 
   // MCP prompt: external vision Agent sees the user's image; this server supplies
   // the compilation protocol and validates the resulting JSON via stage_photo_estimate.

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {EVERYDAY_READS,EVERYDAY_WRITES} from '../everyday-interface.js';
+import {everydayWorkflow} from '../everyday-agent-workflow.js';
+import {parsePacks,visibleSurface} from '../everyday-packs.js';
 
 const file = name => readFileSync(fileURLToPath(new URL('../'+name, import.meta.url)), 'utf8');
 
@@ -37,6 +39,7 @@ test('historical tool walkthroughs are explicitly non-normative', ()=>{
    assert.match(file(doc),/HISTORICAL REFERENCE|历史设计记录/,doc);
  }
  const prompt=file('everyday-agent-workflow.js');
- assert.ok(prompt.includes('THIRTEEN read intents and SIXTEEN write intents'));
+ assert.ok(everydayWorkflow(visibleSurface(parsePacks('all'))).includes('THIRTEEN read intents and SIXTEEN write intents'));
+ assert.ok(everydayWorkflow(visibleSurface(parsePacks(''))).includes('THREE read intents and SIX write intents'));
  assert.ok(!prompt.includes('switch the deployment profile'));
 });

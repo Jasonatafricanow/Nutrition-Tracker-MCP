@@ -21,7 +21,7 @@ npm start    # dashboard at http://127.0.0.1:3456; hosts run `node server.js` ov
 
 ---
 
-**Default interface: 2 MCP tools, 3 read intents, 5 write intents.** The default `MCP_TOOL_SURFACE=everyday` is a *product contract*, not a generic access gateway to every underlying engine feature.
+**Default interface: 2 MCP tools, 3 read intents, 6 write intents (the core pack).** The default `MCP_TOOL_SURFACE=everyday` is a *product contract*, not a generic access gateway to every underlying engine feature. Household features (meal plans, food library, fridge/menus, medicine cabinet, workouts) are opt-in packs: `NUTRITION_EVERYDAY_PACKS=kitchen,meds` (or `all`). A pack that is off is not in the tool list, not in the workflow prompt and not callable; its data and the dashboard are untouched. See [everyday packs](docs/EVERYDAY_AGENT_SURFACE_ZH.md#功能包回收2026-12-06).
 
 ## Everyday Agent contract
 
@@ -61,7 +61,7 @@ For platform-specific Agent configuration, see [installation / Agent setup](docs
 
 | Surface | Configuration | Intended users | Exposed operations |
 | --- | --- | --- | --- |
-| **everyday** (default) | `MCP_TOOL_SURFACE=everyday` | Ordinary recording and review | 2 tools, 3 read and 5 write intents |
+| **everyday** (default) | `MCP_TOOL_SURFACE=everyday` | Ordinary recording and review | 2 tools; core 3 read + 6 write intents, up to 13 + 16 with `NUTRITION_EVERYDAY_PACKS=all` |
 | **compact** (migration / opt-in extended API) | `MCP_TOOL_SURFACE=compact` | Existing v5.4 Agents and explicitly advanced tasks | Same two tool names; 12 read views and 18 write operations |
 | **full** (legacy / engine administration) | `MCP_TOOL_SURFACE=full` | Older clients, specialist workflows and maintenance | Original low-level engine tool catalog |
 

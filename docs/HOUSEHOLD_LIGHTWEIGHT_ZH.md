@@ -75,7 +75,7 @@ Dashboard 保留专业营养与日常视图切换，但**界面展示模式不�
 ## 当前协议与兼容
 
 单一有效规范：[Agent 调用契约](AGENT_CONTRACT_ZH.md)。
-`MCP_TOOL_SURFACE=everyday`（默认）暴露 3 查 + 5 写；
+`MCP_TOOL_SURFACE=everyday`（默认）只暴露核心 3 查 + 6 写，家庭功能（计划、食品库、厨房冰箱菜单、药箱、运动）用 `NUTRITION_EVERYDAY_PACKS` 按需打开；
 `compact` 保留早期 12 查 + 18 写；`full` 为底层工具兼容。
 家庭 NAS 数据、成员 ID、审计与设备同步不做自动迁移或清理。
 

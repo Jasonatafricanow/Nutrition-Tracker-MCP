@@ -30,7 +30,7 @@ test('a kitchen bot manages the shared fridge under its own name and cannot reac
  const config=path.join(dir,'household.json');
  writeFileSync(config,JSON.stringify({timeZone:'Asia/Shanghai',members:[{id:'owner',name:'Owner',mode:'performance'},{id:'gao',name:'Gao',mode:'general'}]}));
  const port=await freePort(),ui=await freePort();
- const env={...process.env,MCP_TOOL_SURFACE:'everyday',HOUSEHOLD_CONFIG:config,HOUSEHOLD_DATA_DIR:dir,PORT:String(ui),HOST:'127.0.0.1',
+ const env={...process.env,MCP_TOOL_SURFACE:'everyday',NUTRITION_EVERYDAY_PACKS:'kitchen',HOUSEHOLD_CONFIG:config,HOUSEHOLD_DATA_DIR:dir,PORT:String(ui),HOST:'127.0.0.1',
   DB_PATH:path.join(dir,'legacy.db'),MCP_HTTP_ENABLED:'1',MCP_HTTP_PORT:String(port),MCP_HTTP_HOST:'127.0.0.1',MCP_HTTP_TOKEN:MAIN,
   MCP_HTTP_CLIENT_NAME:'main',MCP_CLIENTS:JSON.stringify([{name:'gao-bot',token:BOT,scope:'kitchen'}])};
  const child=spawn(process.execPath,[path.join(root,'server.js'),'--no-stdio'],{env,cwd:root,stdio:['ignore','ignore','pipe']});
@@ -57,10 +57,15 @@ test('a kitchen bot manages the shared fridge under its own name and cannot reac
   assert.equal((await call(bot,'nutrition_query',{view:'pantry'})).items.find(i=>i.name==='排骨').lastChange.by,'main');
   // Kitchen reads work; members' records do not.
   assert.ok((await call(bot,'nutrition_query',{view:'kitchen'})).ok);
+  // The bot is shown only its scope: the rest is not in its tool list and is refused if called anyway.
+  const botTools=(await bot.listTools()).tools;
+  assert.deepEqual(botTools.find(t=>t.name==='nutrition_query').inputSchema.properties.view.enum,['foods','pantry','kitchen','menu','cookbook']);
+  assert.deepEqual(botTools.find(t=>t.name==='nutrition_execute').inputSchema.properties.operation.enum,['food_add','pantry','menu','kitchen_pref','kitchen_recipe']);
+  assert.ok(!botTools.some(t=>/medicine cabinet|photo_stage/.test(t.description)),'no member-record intents described to a kitchen bot');
   for(const view of ['meals','summary','meds','timeline','workouts'])
-   await assert.rejects(call(bot,'nutrition_query',{view,memberId:'gao'}),/只能看/,view);
-  await assert.rejects(call(bot,'nutrition_execute',{memberId:'gao',operation:'meal',args:{mealSlot:'午餐',items:[{name:'米饭',weightGrams:100,p:3,c:28,f:0}]}}),/只能写/);
-  await assert.rejects(call(bot,'nutrition_execute',{operation:'med',args:{name:'布洛芬',dose:'1片'}}),/只能写/);
+   await assert.rejects(call(bot,'nutrition_query',{view,memberId:'gao'}),/Invalid enum value/,view);
+  await assert.rejects(call(bot,'nutrition_execute',{memberId:'gao',operation:'meal',args:{mealSlot:'午餐',items:[{name:'米饭',weightGrams:100,p:3,c:28,f:0}]}}),/Invalid enum value/);
+  await assert.rejects(call(bot,'nutrition_execute',{operation:'med',args:{name:'布洛芬',dose:'1片'}}),/Invalid enum value/);
   await assert.rejects(call(bot,'nutrition_execute',{operation:'food_add',args:{name:'某菜',state:'raw',p:1,c:1,f:1,dataSource:'x'}}),/包装标签/);
   const resources=await bot.listResources().catch(()=>({resources:[]}));
   assert.ok(!resources.resources.some(r=>r.name==='snapshot'),'the owner snapshot is not for a kitchen bot');

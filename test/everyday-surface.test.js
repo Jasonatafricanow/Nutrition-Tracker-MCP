@@ -187,11 +187,11 @@ test('photo_discard closes only a specified unconfirmed draft and never books or
  }finally{f.close()}
 });
 
-test('stdio DEFAULT exposes same 2 tools but much smaller enum choices and contract',async()=>{
+test('stdio DEFAULT exposes the 2 tools with only the core pack: 3 reads, 6 writes',async()=>{
  const dir=mkdtempSync(path.join(tmpdir(),'everyday-mcp-'));
  const client=new Client({name:'everyday-surface-probe',version:'1'});
  const env={...process.env,DB_PATH:path.join(dir,'data.db'),PORT:'0'};
- delete env.MCP_TOOL_SURFACE;
+ delete env.MCP_TOOL_SURFACE;delete env.NUTRITION_EVERYDAY_PACKS;
  const transport=new StdioClientTransport({command:process.execPath,
    args:[path.join(root,'server.js')],env});
  try{
@@ -200,11 +200,16 @@ test('stdio DEFAULT exposes same 2 tools but much smaller enum choices and contr
   assert.deepEqual(catalog.tools.map(x=>x.name).sort(),['nutrition_execute','nutrition_query']);
   const query=catalog.tools.find(x=>x.name==='nutrition_query');
   const write=catalog.tools.find(x=>x.name==='nutrition_execute');
-  assert.deepEqual(query.inputSchema.properties.view.enum,EVERYDAY_READS);
-  assert.deepEqual(write.inputSchema.properties.operation.enum,EVERYDAY_WRITES);
+  assert.deepEqual(query.inputSchema.properties.view.enum,['summary','meals','foods']);
+  assert.deepEqual(write.inputSchema.properties.operation.enum,['meal','correct','health','photo_stage','photo_confirm','photo_discard']);
+  // Pack-only fields and intents are not described at all.
+  for(const hidden of ['menuId','includeGone','fromDate'])assert.ok(!(hidden in query.inputSchema.properties),hidden);
+  for(const hidden of ['label','entryId','dataSource'])assert.ok(!(hidden in write.inputSchema.properties.args.properties),hidden);
+  assert.ok(!/pantry|menu|medicine|cookbook|plan_set/.test(query.description+write.description));
   assert.ok(!JSON.stringify(write.inputSchema).includes('advanced'));
   const guide=await client.getPrompt({name:'nutrition_agent_workflow'});
-  assert.match(guide.messages[0].content.text,/THIRTEEN read intents and SIXTEEN write intents/);
+  assert.match(guide.messages[0].content.text,/THREE read intents and SIX write intents/);
+  assert.ok(!/FRIDGE|MEDICINE|KITCHEN|RECIPES & PLANS/.test(guide.messages[0].content.text));
   assert.match(guide.messages[0].content.text,/photo_discard/);
   assert.match(guide.messages[0].content.text,/Never auto-discard/);
   assert.match(write.description,/photo_discard/);
@@ -219,6 +224,8 @@ test('stdio DEFAULT exposes same 2 tools but much smaller enum choices and contr
   const old=await client.callTool({name:'nutrition_execute',
     arguments:{operation:'advanced',tool:'set_profile',args:{}}});
   assert.equal(old.isError,true);
+  const off=await client.callTool({name:'nutrition_query',arguments:{view:'pantry'}}).catch(e=>({isError:true,content:[{text:e.message}]}));
+  assert.equal(off.isError,true,'a pack that is off is not callable');
   console.log('Nutrition everyday MCP enums:',JSON.stringify({
     reads:query.inputSchema.properties.view.enum.length,
     writes:write.inputSchema.properties.operation.enum.length,

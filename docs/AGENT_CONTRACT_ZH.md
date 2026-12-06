@@ -7,7 +7,20 @@
 - 宿主 LLM：理解用户饮食、识别食物照片、估算且标注不确定性、必要时追问、请求用户对照片预览作一次确认。
 - Nutrition：确定性校验、SQLite 账本、食材 ID 查验、版本修订、幂等、来源记录、报告计算、照片草稿确认。
 - 默认只发现两个工具：`nutrition_query` 和 `nutrition_execute`。不要寻找 `get_agent_context` / `log_meal_items` / `get_agent_workflow` 等历史工具。
-- 日常会话中仅允许下述 **6 个 view + 11 个 operation**。可按需读取 MCP Prompt `nutrition_agent_workflow`；照片任务可额外读取 `estimate_meal_photo` Prompt。
+- 下表列出全部 13 个 view + 16 个 operation，但**一个 Agent 只看得到部署打开的功能包**（见下）。可按需读取 MCP Prompt `nutrition_agent_workflow`（只包含已打开的部分）；照片任务可额外读取 `estimate_meal_photo` Prompt。
+
+## 功能包（`NUTRITION_EVERYDAY_PACKS`）
+
+| 功能包 | view | operation | 默认 |
+| --- | --- | --- | --- |
+| `core` | `summary` `meals` `foods` | `meal` `correct` `health` `photo_stage` `photo_confirm` `photo_discard` | 总是打开 |
+| `plan` | `recipes` `plan` `shopping` | `recipe_save` `plan_set` `plan_remove` `plan_log` | 关 |
+| `library` | — | `food_add`（含包装标签） | 关 |
+| `kitchen` | `pantry` `kitchen` `menu` `cookbook` | `pantry` `menu` `kitchen_pref` `kitchen_recipe` | 关 |
+| `meds` | `meds` `timeline` | `med` | 关 |
+| `workouts` | `workouts` | — | 关 |
+
+例：`NUTRITION_EVERYDAY_PACKS=kitchen,meds`；`all` = 全部打开（等于加功能包之前的行为）。写错名字时服务启动失败，不会悄悄忽略。没打开的功能包不出现在工具列表、参数说明和工作流 Prompt 里，直接调用也会被拒绝；数据和面板不受影响。带 scope 的远程客户端（如 `kitchen` 机器人）只看到自己的 scope，与功能包开关无关。
 
 ## 查询：nutrition_query
 
