@@ -21,3 +21,78 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+  pack-cold-start:
+    name: NPM Tarball / npx Bin Cold-Start Gate
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Pack tarball and verify clean manifest
+        run: |
+          set -euo pipefail
+          TGZ="$(npm pack --silent | tail -n 1)"
+          echo "Packed: $TGZ"
+          test "$TGZ" = "nutrition-tracker-mcp-5.6.0.tgz"
+          FILES="$(tar -tzf "$TGZ")"
+          echo "$FILES"
+          if echo "$FILES" | grep -E '(^package/test/|^package/audit/|\.db($|-))'; then
+            echo "Unexpected test/audit/db artifact found in tarball!"
+            exit 1
+          fi
+          mv "$TGZ" /tmp/nutrition-tracker-mcp.tgz
+      - name: Cold-start install and verify CLI + default everyday packs
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/nt-cold /tmp/nt-home
+          mkdir -p /tmp/nt-cold /tmp/nt-home
+          cd /tmp/nt-cold
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund /tmp/nutrition-tracker-mcp.tgz
+
+          VER="$(./node_modules/.bin/nutrition-tracker-mcp --version)"
+          test "$VER" = "5.6.0"
+          ./node_modules/.bin/nutrition-tracker-mcp --help | grep -q "NUTRITION_HOME"
+
+          # CLI --version/--help must never write any .db file under node_modules or NUTRITION_HOME
+          test -z "$(find ./node_modules/nutrition-tracker-mcp -name '*.db*')"
+          test -z "$(ls -A /tmp/nt-home)"
+
+          node --input-type=module - <<'EOF'
+          import assert from 'node:assert/strict';
+          import { existsSync, readdirSync } from 'node:fs';
+          import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+          import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+          const transport = new StdioClientTransport({
+            command: './node_modules/.bin/nutrition-tracker-mcp',
+            args: [],
+            env: {
+              ...process.env,
+              NUTRITION_HOME: '/tmp/nt-home',
+              PORT: '0',
+              HOST: '127.0.0.1',
+            },
+          });
+          const client = new Client({ name: 'pack-gate', version: '1.0.0' });
+          await client.connect(transport);
+          try {
+            const { tools } = await client.listTools();
+            assert.deepEqual(tools.map((t) => t.name).sort(), ['nutrition_execute', 'nutrition_query']);
+            const queryTool = tools.find((t) => t.name === 'nutrition_query');
+            const execTool = tools.find((t) => t.name === 'nutrition_execute');
+            const views = queryTool.inputSchema.properties.view.enum;
+            const ops = execTool.inputSchema.properties.operation.enum;
+            assert.equal(views.length, 3, `expected 3 default reads, got ${views}`);
+            assert.equal(ops.length, 6, `expected 6 default writes, got ${ops}`);
+            assert.equal(existsSync('/tmp/nt-home/nutrition.db'), true, 'DB must be created under NUTRITION_HOME');
+            const pkgFiles = readdirSync('./node_modules/nutrition-tracker-mcp');
+            assert.equal(pkgFiles.some((f) => f.endsWith('.db')), false, 'No DB may be created inside node_modules');
+          } finally {
+            await client.close();
+          }
+          EOF

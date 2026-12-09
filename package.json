@@ -1,10 +1,20 @@
 {
   "name": "nutrition-tracker-mcp",
-  "version": "5.5.0-household.0",
-  "private": true,
+  "version": "5.6.0",
   "description": "Agent-first MCP nutrition ledger: fast meal logging, reusable templates, local-first tracking and cautious TDEE calibration",
+  "license": "MIT",
   "type": "module",
   "main": "server.js",
+  "bin": {
+    "nutrition-tracker-mcp": "./server.js"
+  },
+  "files": [
+    "*.js",
+    "viewport.html",
+    "household.example.json",
+    "README.md",
+    "LICENSE"
+  ],
   "engines": {
     "node": ">=22.13"
   },

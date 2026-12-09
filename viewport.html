@@ -5,11 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>今日 · Nutrition Tracker MCP</title>
   <style>
-/* 面板底座 v1 · 方向 B「仪表台」（2026-11-22 选定）
-   源文件：C:\projects\xiyue-service-work\panel-base\panel-base.css —— 各面板各自拷一份，改这里再同步过去。
-   只管四样：颜色变量、字体与字号阶梯、圆角间距、回总入口的顶栏（.pb-hub）。各面板把自己的变量名映射到 --pb-*。
+/* 面板底座 v1 · 方向 B「仪表台」设计令牌
+   统一定义颜色变量、字体与字号阶梯、圆角间距以及可选顶部导航栏（.pb-hub）。
    颜色只表示含义：accent=可点/进行中，warn=在等/要注意，ok=好转/完成，bad=出错/变差；
-   行情涨跌另用 mkt-up(红)/mkt-down(绿)，和好坏分开。 */
+   涨跌另用 mkt-up(红)/mkt-down(绿)，和状态色分开。 */
 :root{
   --pb-bg:#F3F4F5;--pb-panel:#FFFFFF;--pb-field:#FFFFFF;--pb-hover:#EEF0F2;
   --pb-ink:#16191D;--pb-muted:#5B636E;--pb-line:#DFE2E6;
@@ -32,6 +31,7 @@
 }}
 .pb-hub{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:2px;height:40px;padding:0 16px;
   background:var(--pb-hub-bg);color:var(--pb-hub-ink);font:400 var(--pb-fs) var(--pb-font);overflow-x:auto;scrollbar-width:none}
+.pb-hub[hidden]{display:none}
 .pb-hub::-webkit-scrollbar{display:none}
 .pb-hub b{font-weight:600;margin-right:12px;white-space:nowrap}
 .pb-hub a{color:inherit!important;text-decoration:none!important;border:0!important;padding:5px 10px;border-radius:var(--pb-r);opacity:.7;white-space:nowrap}
@@ -271,7 +271,7 @@
   </style>
 </head>
 <body>
-  <nav class="pb-hub" aria-label="家里的面板"><b>家里的面板</b><a href="/app/piweb/chat" data-k="chat">助手</a><a href="/app/piweb/manage" data-k="manage">管理</a><a href="/app/workbench/" data-k="workbench">工作台</a><a href="/app/nutrition/" data-k="nutrition" aria-current="page">家庭健康</a><a href="/app/stock/" data-k="stock">涨停</a><a href="/app/proxypanel/" data-k="proxy">旁路代理</a></nav>
+  <nav class="pb-hub" id="pb-hub" hidden></nav>
   <div class="wrap">
     <header class="masthead reveal" style="--i:0">
       <div class="masthead-row">
@@ -506,11 +506,40 @@
     }
 
     let csrfToken = null;
+    function renderHubNav(hubTitle, navLinks) {
+      const nav = $("pb-hub");
+      if (!nav) return;
+      nav.replaceChildren();
+      if (!Array.isArray(navLinks) || !navLinks.length) {
+        nav.hidden = true;
+        return;
+      }
+      const title = typeof hubTitle === "string" && hubTitle.trim() ? hubTitle.trim() : "面板";
+      nav.setAttribute("aria-label", title);
+      const b = document.createElement("b");
+      b.textContent = title;
+      nav.appendChild(b);
+      for (const item of navLinks) {
+        if (!item || typeof item.href !== "string" || typeof item.label !== "string") continue;
+        const a = document.createElement("a");
+        a.href = item.href;
+        a.textContent = item.label;
+        if (typeof item.key === "string" && item.key) a.dataset.k = item.key;
+        if (item.current) a.setAttribute("aria-current", "page");
+        nav.appendChild(a);
+      }
+      if (typeof assistantName === "string" && assistantName && assistantName !== "助手") {
+        setAssistantName(assistantName);
+      }
+      nav.hidden = false;
+    }
     async function sessionToken() {
       if (!csrfToken) {
         const res = await fetch("/api/session", {credentials:"same-origin"});
         if (!res.ok) throw Error("会话初始化失败");
-        csrfToken = (await res.json()).csrfToken;
+        const data = await res.json();
+        csrfToken = data.csrfToken;
+        renderHubNav(data.hubTitle, data.navLinks);
       }
       return csrfToken;
     }
@@ -1046,6 +1075,7 @@
     }
     refreshHousehold();
     setInterval(refreshHousehold,30000);
+    sessionToken().catch(() => {});
 
     // ---------- SSE ----------
     function setConn(ok) {

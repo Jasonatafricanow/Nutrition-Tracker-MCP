@@ -10,7 +10,7 @@ A local-first, Agent-first nutrition and everyday health ledger for private pers
 <p align="center"><img src="assets/dashboard-preview.jpg" alt="Nutrition Tracker dashboard: remaining calories, macros, readiness score and supplements for the day" width="760"></p>
 <p align="center"><sub>Local dashboard with demo data: daily allowance, macros, body state and supplement checklist.</sub></p>
 
-- **Small by design.** Two MCP tools carry three read and five write intents; the broader engine catalog is exposed only when a deployment explicitly opts in.
+- **Small by design.** Two MCP tools carry three read and six write intents by default; optional household packs are opt-in, and the broader engine catalog is exposed only when a deployment explicitly asks for it.
 - **Corrections, not overwrites.** Every fix updates the original meal with revision history, and idempotent receipts keep retries from double-logging.
 - **Unknown stays unknown.** Missing measurement days are not zeros, estimates stay labeled, and photo estimates are saved only after the user approves them.
 
@@ -35,8 +35,9 @@ npm start    # dashboard at http://127.0.0.1:3456; hosts run `node server.js` ov
 | `nutrition_execute` | `health` | Record weight, sleep and similar user-stated observations |
 | `nutrition_execute` | `photo_stage` | Create a food-image estimate **draft**, without ledger write |
 | `nutrition_execute` | `photo_confirm` | Save a staged image estimate **only after explicit user approval** |
+| `nutrition_execute` | `photo_discard` | Dismiss one unconfirmed photo draft when the user decides not to log it |
 
-These are three read and five write *intents*, not eight separately discoverable MCP tools.
+These are three read and six write *intents*, not nine separately discoverable MCP tools.
 
 The canonical parameter contract, examples, member rules and source/provenance boundaries are in **[Agent contract (中文)](docs/AGENT_CONTRACT_ZH.md)**. MCP hosts that support Prompts can request `nutrition_agent_workflow` only when needed; photo work can load the narrower `estimate_meal_photo` Prompt.
 
@@ -44,12 +45,30 @@ The canonical parameter contract, examples, member rules and source/provenance b
 
 Requires Node.js 22.13+ and npm.
 
+Run directly with `npx` (or global install) — data persists in `~/.nutrition-tracker-mcp/nutrition.db` by default (override with `NUTRITION_HOME` or `DB_PATH`):
+
+~~~sh
+npx nutrition-tracker-mcp --help
+npx nutrition-tracker-mcp --version
+npx nutrition-tracker-mcp
+~~~
+
+Or run from a local checkout:
+
 ~~~sh
 npm ci
 npm start
 ~~~
 
-The local Dashboard is available at `http://127.0.0.1:3456` by default. A host Agent using local stdio starts `node server.js` as an MCP server. The Dashboard is secondary to conversation-based input.
+The local Dashboard and health probe (`GET /api/health`) are available at `http://127.0.0.1:3456` by default. A host Agent using local stdio starts `nutrition-tracker-mcp` (or `node server.js`) as an MCP server. The Dashboard is secondary to conversation-based input.
+
+### Optional top-bar hub navigation
+
+By default the dashboard renders standalone with no external links. Self-hosted multi-panel deployments can inject a top navigation bar via `NUTRITION_NAV_LINKS_JSON` (relative `/` paths or `http(s)://` URLs only) and `NUTRITION_HUB_TITLE`.
+
+### Docker
+
+The `Dockerfile` exposes port `3456` (dashboard + `/api/{health,dose,symptom,workout}-webhook`) and `3457` (optional remote Streamable HTTP MCP), persists data to `/data/nutrition.db`, and ships with a built-in Node `HEALTHCHECK` against `GET /api/health`.
 
 For family deployments, set `HOUSEHOLD_CONFIG` and `HOUSEHOLD_DATA_DIR` and supply an explicit `memberId` for person-specific operations. `memberId` **labels the record**; it is not a separate authentication credential. See [household deployment](docs/HOUSEHOLD_LIGHTWEIGHT_ZH.md).
 

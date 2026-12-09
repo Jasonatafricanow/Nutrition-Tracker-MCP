@@ -73,7 +73,7 @@ test('webhook sleep still passes the sleep gate in household mode, for owner and
   const family=await(await fetch(`http://127.0.0.1:${port}/api/household`)).json();
   assert.equal(family.members.find(m=>m.memberId==='owner').latest.sleepHours,6.5);
   assert.equal(family.members.find(m=>m.memberId==='kid').latest.sleepHours,9.5);
- }finally{proc.kill();f.close();}
+ }finally{await new Promise(r=>{if(proc.exitCode!==null)return r();proc.once('exit',r);proc.kill();setTimeout(r,1500);});f.close();}
 });
 
 test('family members show the last 7 days of meals and their latest sleep with its date',()=>{

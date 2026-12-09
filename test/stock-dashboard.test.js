@@ -54,5 +54,5 @@ test('dashboard stock views return fridge, cabinet and workouts; cross-origin re
 
   for(const v of ['pantry','meds','workouts'])
    assert.equal((await fetch(base+'/api/household?view='+v,{headers:{Origin:'https://untrusted.example'}})).status,403);
- }finally{proc.kill();rmSync(dir,{recursive:true,force:true});}
+ }finally{await new Promise(r=>{if(proc.exitCode!==null)return r();proc.once('exit',r);proc.kill();setTimeout(r,1500);});rmSync(dir,{recursive:true,force:true});}
 });

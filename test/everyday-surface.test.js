@@ -73,7 +73,7 @@ test('one correction intent resolves recent name or versioned ID; ambiguous path
    items:[{name:'米饭',weightGrams:150,foodId:'f7'}]});
   const fix=exec(f.api,'correct',{foodName:'米饭',weightGrams:200,requestId:'correct-name'});
   assert.equal(fix.after.weightGrams,200);
-  // No revision given → the current one (11-20: Xiyue is the only routine writer).
+  // No revision given → the current one (single routine writer default).
   const latest=exec(f.api,'correct',{mealId:r.mealIds[0],weightGrams:210,requestId:'no-version'});
   assert.equal(latest.after.revision,2);
   assert.throws(()=>exec(f.api,'correct',{mealId:r.mealIds[0],expectedRevision:1,
@@ -238,7 +238,7 @@ test('stdio DEFAULT exposes the 2 tools with only the core pack: 3 reads, 6 writ
  }
 });
 
-test('everyday writes forgive what Xiyue got wrong in practice: slot names, missing requestId, estimated macros on a fix',async()=>{
+test('everyday writes forgive common agent slips: slot names, missing requestId, estimated macros on a fix',async()=>{
  const f=makeFixture();try{
   const items=[{name:'清汤面',weightGrams:400,p:12,c:60,f:6}];
   const a=exec(f.api,'meal',{mealSlot:'夜宵',items});                 // 夜宵 → 加餐, requestId derived from content

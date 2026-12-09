@@ -1,9 +1,12 @@
-// Nutrition Tracker MCP v5.2 experimental：同一进程里同时提供
+#!/usr/bin/env node
+// Nutrition Tracker MCP：同一进程里同时提供
 //   - stdio MCP 工具（给 Claude Desktop / Claude Code 等 Agent 调用）
 //   - HTTP 观察窗 + SSE 实时推送 + 手机健康 Webhook
 // 多个进程共用同一个 SQLite 文件时，靠 PRAGMA data_version 轮询感知别的进程的写入。
 import express from "express";
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
 import path from "path";
 import { fileURLToPath } from "url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -24,12 +27,106 @@ import { COMPACT_AGENT_WORKFLOW } from "./compact-agent-workflow.js";
 import { everydayWorkflow } from "./everyday-agent-workflow.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEMO = process.argv.includes("--demo");
+const PKG_VERSION = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8")).version;
+
+// Lightweight CLI flags must short-circuit BEFORE touching SQLite or starting Express.
+const cliArgs = process.argv.slice(2);
+if (cliArgs.includes("--version") || cliArgs.includes("-v")) {
+  process.stdout.write(`${PKG_VERSION}\n`);
+  process.exit(0);
+}
+if (cliArgs.includes("--help") || cliArgs.includes("-h")) {
+  process.stdout.write(
+`nutrition-tracker-mcp v${PKG_VERSION}
+
+Usage:
+  nutrition-tracker-mcp [options]
+
+Options:
+  --demo        Start with a seeded demo database (macro_demo.db)
+  --no-stdio    Run HTTP dashboard / webhooks without attaching MCP stdio
+  -v, --version Print package version and exit
+  -h, --help    Show this help message and exit
+
+Environment variables:
+  DB_PATH                  SQLite database file path (overrides default)
+  NUTRITION_HOME           Base data directory (default: ~/.nutrition-tracker-mcp)
+  PORT                     HTTP dashboard & webhook port (default: 3456)
+  HOST                     HTTP bind address (default: 127.0.0.1)
+  HOUSEHOLD_CONFIG         Path to household.json to enable multi-member household mode
+  HOUSEHOLD_DATA_DIR       Directory for household member SQLite databases
+  NUTRITION_EVERYDAY_PACKS Comma-separated optional packs (plan,library,kitchen,meds,workouts,all)
+  HEALTH_WEBHOOK_TOKEN     Bearer token enabling /api/{health,dose,symptom,workout}-webhook
+  NUTRITION_NAV_LINKS_JSON Optional JSON array of top-bar navigation links
+  NUTRITION_HUB_TITLE      Optional top-bar navigation title (default: 面板)
+`
+  );
+  process.exit(0);
+}
+
+const DEMO = cliArgs.includes("--demo");
 const PORT = Number(process.env.PORT || 3456);
 const HOST = process.env.HOST || "127.0.0.1";
-const DB_PATH = process.env.DB_PATH || path.join(__dirname, DEMO ? "macro_demo.db" : "macro_engine.db");
+const defaultHomeDir = () => path.resolve(process.env.NUTRITION_HOME || path.join(os.homedir(), ".nutrition-tracker-mcp"));
+const inNodeModules = __dirname.split(path.sep).includes("node_modules");
+
+function resolveDefaultDbPath() {
+  if (process.env.DB_PATH) return process.env.DB_PATH;
+  const legacyDb = path.join(__dirname, "macro_engine.db");
+  if (!inNodeModules && !DEMO && fs.existsSync(legacyDb)) return legacyDb;
+  const homeDir = defaultHomeDir();
+  fs.mkdirSync(homeDir, { recursive: true });
+  return path.join(homeDir, DEMO ? "macro_demo.db" : "nutrition.db");
+}
+
+function resolveHouseholdDataDir() {
+  if (process.env.HOUSEHOLD_DATA_DIR) return path.resolve(process.env.HOUSEHOLD_DATA_DIR);
+  const legacyDir = path.join(__dirname, "household-data");
+  if (!inNodeModules && fs.existsSync(legacyDir)) return legacyDir;
+  const dir = path.join(defaultHomeDir(), "household-data");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+const DB_PATH = resolveDefaultDbPath();
 // 终端里直接运行时 stdin 是 TTY，不挂 stdio MCP；被 MCP 客户端拉起时 stdin 是管道
-const USE_STDIO = !process.stdin.isTTY && !process.argv.includes("--no-stdio");
+const USE_STDIO = !process.stdin.isTTY && !cliArgs.includes("--no-stdio");
+
+function parseNavLinks(rawJson, rawTitle) {
+  const hubTitle = typeof rawTitle === "string" && rawTitle.trim() ? rawTitle.trim().slice(0, 40) : "面板";
+  if (typeof rawJson !== "string" || !rawJson.trim()) return { hubTitle, navLinks: [] };
+  let parsed;
+  try { parsed = JSON.parse(rawJson); } catch { return { hubTitle, navLinks: [] }; }
+  if (!Array.isArray(parsed)) return { hubTitle, navLinks: [] };
+  const navLinks = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const label = typeof item.label === "string" ? item.label.trim() : "";
+    if (!label || label.length > 40) continue;
+    const href = typeof item.href === "string" ? item.href.trim() : "";
+    if (!href || /[\u0000-\u001f\u007f]/.test(href)) continue;
+    let safeHref = false;
+    if (href.startsWith("/") && !href.startsWith("//") && !href.startsWith("/\\")) {
+      safeHref = true;
+    } else {
+      try {
+        const u = new URL(href);
+        safeHref = u.protocol === "http:" || u.protocol === "https:";
+      } catch {
+        safeHref = false;
+      }
+    }
+    if (!safeHref) continue;
+    const entry = { label, href, current: item.current === true };
+    if (typeof item.key === "string" && item.key.trim()) entry.key = item.key.trim().slice(0, 40);
+    navLinks.push(entry);
+  }
+  return { hubTitle, navLinks };
+}
+const { hubTitle: HUB_TITLE, navLinks: NAV_LINKS } = parseNavLinks(
+  process.env.NUTRITION_NAV_LINKS_JSON,
+  process.env.NUTRITION_HUB_TITLE
+);
 
 const log = (...a) => console.error("[Nutrition Tracker MCP]", ...a); // stdout 留给 MCP 协议
 // Which everyday packs an Agent is shown (everyday-packs.js). Default: the core only.
@@ -48,7 +145,7 @@ const ARG_FIELD_USES = {
 const engine = createEngine(DB_PATH, { demo: DEMO });
 const household = process.env.HOUSEHOLD_CONFIG ? createHousehold({
   configPath: path.resolve(process.env.HOUSEHOLD_CONFIG),
-  dir: path.resolve(process.env.HOUSEHOLD_DATA_DIR || path.join(__dirname, "household-data")),
+  dir: resolveHouseholdDataDir(),
   engineFactory: createEngine,
   primaryEngine: engine
 }) : null;
@@ -104,9 +201,16 @@ function run(tool, args, source) {
 }
 
 app.get("/", (req, res) => res.sendFile(path.join(__dirname, "viewport.html")));
-app.get("/api/session", (req,res) => {
-  if (!sameOrigin(req)) return res.status(403).json({ok:false});
-  res.json({csrfToken});
+app.get("/api/health", (req, res) => res.json({
+  ok: true,
+  service: "nutrition-tracker-mcp",
+  version: PKG_VERSION,
+  household: Boolean(household),
+  packs: [...EVERYDAY_PACKS],
+}));
+app.get("/api/session", (req, res) => {
+  if (!sameOrigin(req)) return res.status(403).json({ ok: false });
+  res.json({ csrfToken, hubTitle: HUB_TITLE, navLinks: NAV_LINKS });
 });
 
 app.get("/api/snapshot", (req, res) => res.json(engine.buildSnapshot()));
@@ -261,7 +365,10 @@ app.post("/api/workout-webhook", authorizeWebhook, (req,res)=>{
   }catch(e){return res.status(400).json({ok:false,error:e.message});}
 });
 
-const httpServer = app.listen(PORT, HOST, () => log(`观察窗 http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}  DB=${path.basename(DB_PATH)}${DEMO ? " (demo)" : ""}`));
+const httpServer = app.listen(PORT, HOST, () => {
+  const boundPort = httpServer.address()?.port ?? PORT;
+  log(`观察窗 http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${boundPort}  DB=${path.basename(DB_PATH)}${DEMO ? " (demo)" : ""}`);
+});
 httpServer.on("error", (e) => {
   if (e.code === "EADDRINUSE") log(`端口 ${PORT} 已被占用（大概率是另一个 Nutrition Tracker MCP 实例），本进程只提供 MCP 工具`);
   else log("HTTP 启动失败:", e.message);
@@ -295,7 +402,7 @@ function createMcpServer(client={name:'local',scope:'full'}) {
   const shown=visibleSurface(EVERYDAY_PACKS,SCOPES[client.scope]);
   const everyday=limitEveryday(scopedEveryday(createEverydayInterface(compact),client),shown);
   const fullSurface=surface==='full';
-  const mcp = new McpServer({ name: "nutrition-tracker-mcp", version: "5.5.0-household.0" });
+  const mcp = new McpServer({ name: "nutrition-tracker-mcp", version: PKG_VERSION });
 
   const compactCall = (fn)=>async(args)=>{
     try {return {content:[{type:'text',text:JSON.stringify(await fn(args))}]};}
