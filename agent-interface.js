@@ -9,13 +9,13 @@ const READ_GROUPS = {
   photo: ['get_photo_estimation_protocol','get_photo_meal_draft'],
   planning: ['get_snapshot','get_agent_context','get_carb_cycling_advice','set_day_context','update_weekly_schedule','calibrate_metabolic_tdee'],
   history: ['get_meal_history','get_meal_corrections','export_nutrition_data','report'],
-  extras: ['recipes','meal_plan','shopping_list','save_meal_template','log_meal_template','update_supplement_stack','add_food_to_library','family_recipes','barcode']
+  extras: ['recipes','meal_plan','shopping_list','save_meal_template','log_meal_template','manage_supplement_plan','update_supplement_stack','add_food_to_library','family_recipes','barcode']
 };
 const OPERATIONS = Object.freeze({
   meal:'log_meal_items', quick_meal:'log_estimated_meal', checkin:'log_morning_checkin', correction:'update_meal_item', recent_correction:'correct_recent_meal',
   photo_stage:'stage_photo_estimate', photo_confirm:'confirm_photo_meal', photo_discard:'discard_photo_meal',
   template_save:'save_meal_template', template_log:'log_meal_template',
-  supplement:'update_supplement_stack', plan:'set_day_context', profile:'set_profile',
+  supplement:'update_supplement_stack', supplement_plan:'manage_supplement_plan', plan:'set_day_context', profile:'set_profile',
   intake_complete:'mark_intake_complete', food_add:'add_food_to_library',
   recipe_save:'save_recipe', plan_set:'set_meal_plan', plan_remove:'remove_plan_entry', plan_log:'log_plan_entry', food_add_checked:'add_checked_food', food_add_label:'add_label_food'
 });

@@ -186,8 +186,12 @@
     /* 低门槛视图只调整展示，不改变专业数据和计划 */
     body.everyday-view .advanced-only { display: none !important; }
     /* 补剂 */
-    .supp { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--rule); background: none; text-align: left; cursor: pointer; }
-    .supp:first-child { border-top: 1px solid var(--rule); }
+    .supp-row { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--rule); }
+    .supp-row:first-child { border-top: 1px solid var(--rule); }
+    .supp { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 12px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+    .supp-actions { display: flex; gap: 6px; flex: none; font-size: 12px; }
+    .supp-form { grid-template-columns: 1.5fr 1fr 1fr auto; margin: 8px 0 4px; }
+    @media (max-width: 720px) { .supp-form { grid-template-columns: 1fr 1fr; } }
     .supp:hover .box { border-color: var(--ink); }
     .box { width: 18px; height: 18px; border: 1.5px solid var(--ink-2); border-radius: 2px; flex: none; display: grid; place-items: center; }
     .supp.done .box { background: var(--ink); border-color: var(--ink); }
@@ -352,9 +356,19 @@
           </table>
         </div>
       </div>
-      <div class="c5 reveal advanced-only" style="--i:5">
-        <div class="sec-head"><h2><i>iv.</i>补剂</h2><span class="aside" id="supp-count"></span></div>
+      <div class="c5 reveal" style="--i:5">
+        <div class="sec-head"><h2><i>iv.</i>个人补给</h2><span class="aside" id="supp-count"></span></div>
         <div id="supp-list"></div>
+        <div id="supp-cabinet-import" class="presets" style="margin-top:10px"></div>
+        <details style="margin-top:8px">
+          <summary>添加补给项</summary>
+          <form id="supp-form" class="form-row supp-form">
+            <label class="field">名称<input name="name" required maxlength="80" placeholder="如 维生素B族"></label>
+            <label class="field">剂量<input name="dose" maxlength="120" placeholder="如 1粒"></label>
+            <label class="field">时间<input name="timing" maxlength="120" placeholder="如 随餐"></label>
+            <button class="btn ghost">添加</button>
+          </form>
+        </details>
       </div>
     </section>
 
@@ -654,18 +668,26 @@
       fillSelect($("meal-slot"), s.mealSlots.map((x) => [x, x]));
       fillSelect($("food-select"), s.foods.map((f) => [f.id, `${f.name}　${Math.round(f.p * 4 + f.c * 4 + f.f * 9)} 千卡 · 蛋白 ${f.p} 碳水 ${f.c} 脂肪 ${f.f}`]));
 
-      // iv. 补剂
+      // iv. 个人补给
       const active = s.supplements.filter((x) => !x.muted);
-      $("supp-count").textContent = `${active.filter((x) => x.taken).length} / ${active.length}`;
-      $("supp-list").innerHTML = s.supplements.map((x) => x.muted ? `
-        <div class="supp muted" aria-disabled="true">
-          <span class="box"></span>
-          <span class="s-name"><b>${esc(x.name)}</b> <span class="muted small">${esc(x.dose)}</span><br><span class="small muted">休息日暂停</span></span>
-        </div>` : `
-        <button class="supp ${x.taken ? "done" : ""}" onclick="toggleSupp('${esc(x.id)}', ${!x.taken})" aria-pressed="${x.taken}">
-          <span class="box"></span>
-          <span class="s-name"><b>${esc(x.name)}</b> <span class="muted small">${esc(x.dose)}</span><br><span class="small muted">${esc(x.timing)}</span></span>
-        </button>`).join("");
+      $("supp-count").textContent = active.length ? `${active.filter((x) => x.taken).length} / ${active.length}` : "未配置";
+      $("supp-list").innerHTML = s.supplements.length ? s.supplements.map((x) => {
+        const linked = x.medicationId ? ` <span class="muted small">· 联动药箱</span>` : "";
+        const main = x.muted ? `
+          <div class="supp muted" aria-disabled="true">
+            <span class="box"></span>
+            <span class="s-name"><b>${esc(x.name)}</b> <span class="muted small">${esc(x.dose)}</span><br><span class="small muted">休息日暂停</span></span>
+          </div>` : `
+          <button class="supp ${x.taken ? "done" : ""}" onclick="toggleSupp('${esc(x.id)}', ${!x.taken})" aria-pressed="${x.taken}">
+            <span class="box"></span>
+            <span class="s-name"><b>${esc(x.name)}</b> <span class="muted small">${esc(x.dose)}</span>${linked}<br><span class="small muted">${esc(x.timing)}</span></span>
+          </button>`;
+        return `<div class="supp-row">${main}<span class="supp-actions">
+          <button type="button" class="linkbtn" onclick="editSupp('${esc(x.id)}')" aria-label="编辑 ${esc(x.name)}">改</button>
+          <button type="button" class="linkbtn" onclick="removeSupp('${esc(x.id)}','${esc(x.name)}')" aria-label="移除 ${esc(x.name)}">删</button>
+        </span></div>`;
+      }).join("") : `<p class="small muted" style="margin:8px 0">还没有个人补给计划。按真实需要点下方添加，或从药箱导入。</p>`;
+      renderCabinetImport();
 
       // v. 本周 / 可选算法建议
       const cycling = !!s.carbCyclingEnabled;
@@ -818,6 +840,45 @@
     const applyTrainingTemplate = (template) => dispatch("update_weekly_schedule", { template });
     const disableCarbCycling = () => dispatch("set_profile", { carbCyclingEnabled: false });
     const toggleSupp = (supplementId, taken) => dispatch("update_supplement_stack", { supplementId, taken });
+    let lastMeds = null;
+    function renderCabinetImport() {
+      const box = $("supp-cabinet-import");
+      if (!box) return;
+      const cab = lastMeds?.cabinet || [];
+      const cur = snap?.supplements || [];
+      const haveMedIds = new Set(cur.map((x) => x.medicationId).filter(Boolean));
+      const haveNames = new Set(cur.map((x) => x.name.trim().toLowerCase()));
+      const candidates = cab.filter((m) => !haveMedIds.has(m.id) && !haveNames.has(m.name.trim().toLowerCase()));
+      box.innerHTML = candidates.length
+        ? `<span class="small muted" style="align-self:center">从药箱导入：</span>` + candidates.map((m) =>
+            `<button type="button" class="btn ghost" style="padding:4px 10px;min-height:28px;font-size:12px" onclick="importMedAsSupp('${esc(m.id)}')">+ ${esc(m.name)}</button>`
+          ).join("")
+        : "";
+    }
+    async function importMedAsSupp(medId) {
+      const m = (lastMeds?.cabinet || []).find((x) => x.id === medId);
+      if (!m) return;
+      const r = await dispatch("manage_supplement_plan", {
+        action: "save", name: m.name, dose: m.dose || "按标签", timing: "每日",
+        activeOnRest: true, aliases: m.aliases || [], medicationId: m.id
+      });
+      if (r?.ok) toast(`已加入补给计划并联动药箱：${m.name}`);
+    }
+    async function editSupp(id) {
+      const cur = (snap?.supplements || []).find((x) => x.id === id);
+      if (!cur) return;
+      const dose = prompt(`「${cur.name}」默认剂量说明：`, cur.baseDose ?? cur.dose ?? "");
+      if (dose === null) return;
+      const timing = prompt(`「${cur.name}」服用时间：`, cur.timing ?? "");
+      if (timing === null) return;
+      const r = await dispatch("manage_supplement_plan", { action: "save", id, name: cur.name, dose: dose.trim() || "按标签", timing: timing.trim() || "每日" });
+      if (r?.ok) toast(`已更新补给：${cur.name}`);
+    }
+    async function removeSupp(id, name) {
+      if (!confirm(`从个人补给计划移除「${name}」？（历史记录保留）`)) return;
+      const r = await dispatch("manage_supplement_plan", { action: "remove", id });
+      if (r?.ok) toast(`已移除：${name}`);
+    }
     const delMeal = (mealId) => dispatch("delete_meal_item", { mealId });
     async function editMeal(mealId,expectedRevision,currentGrams) {
       const typed=prompt("修改食物估算份量（克），保留原记录和修改历史",String(currentGrams));
@@ -855,6 +916,16 @@
       e.preventDefault();
       const f = e.target;
       dispatch("log_meal_items", { mealSlot: f.slot.value, items: [{ foodId: f.foodId.value, weightGrams: Number(f.weight.value) || 100 }] });
+    });
+    $("supp-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const name = f.name.value.trim();
+      if (!name) return;
+      const r = await dispatch("manage_supplement_plan", {
+        action: "save", name, dose: f.dose.value.trim() || "按标签", timing: f.timing.value.trim() || "每日", activeOnRest: true
+      });
+      if (r?.ok) { f.reset(); toast(`已添加补给：${name}`); }
     });
     $("food-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1098,6 +1169,8 @@
       const box=$('stock-cards');
       if(stockBusy||[...box.querySelectorAll('input')].some(i=>i.value)||box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
       lastPantry=p;
+      lastMeds=m;
+      renderCabinetImport();
       const names=Object.fromEntries((lastMembers||[]).map(x=>[x.memberId,x.name]));
       const open=new Set([...box.querySelectorAll('details[open]>summary')].map(s=>s.textContent));
       box.innerHTML=pantryCard(p)+menusCard(menus)+cookbookCard(b)+timelineCard(t,names)+medsCard(m,names)+workoutsCard(w,names);

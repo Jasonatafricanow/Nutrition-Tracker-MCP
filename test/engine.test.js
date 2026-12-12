@@ -148,17 +148,34 @@ test("set_profile 设置目标/配比，和不为 100 拒绝", () => {
   assert.equal(s.forecast[0].intakeKcal, s.targets.kcal);
 });
 
-test("补剂打卡按天隔离", () => {
+test("新用户补给计划默认为空；可自由增删改、替换，打卡按天隔离且支持服药联动", () => {
   const c = clock();
   const e = createEngine(tmpDb(), { now: c.now, timeZone:"Asia/Shanghai" });
-  e.execute("update_supplement_stack", { supplementId: "creatine", taken: true, customDose: "10g" });
-  let x = e.buildSnapshot().supplements.find((s) => s.id === "creatine");
+  assert.deepEqual(e.buildSnapshot().supplements, []);
+  e.execute("manage_supplement_plan", {
+    action: "replace",
+    items: [
+      { id: "vit_b", name: "维生素B族", dose: "1片", timing: "随餐", aliases: ["维生素b族", "b族"] },
+      { id: "vit_d3", name: "维生素D3", dose: "2000 IU", timing: "随餐", aliases: ["d3", "维生素d3"], medicationId: "med_d3" }
+    ]
+  });
+  assert.equal(e.buildSnapshot().supplements.length, 2);
+  e.execute("update_supplement_stack", { supplementId: "vit_b", taken: true, customDose: "2片" });
+  let x = e.buildSnapshot().supplements.find((s) => s.id === "vit_b");
   assert.equal(x.taken, true);
-  assert.equal(x.dose, "10g");
+  assert.equal(x.dose, "2片");
+  // statebar 服药通过 medicationId / 大小写无关别名联动打卡
+  const synced = e.syncSupplementFromDose({ medicationId: "med_d3", medicationName: "维生素D3软胶囊", saidAs: "D3", amount: "1粒", takenAt: "2026-10-12T08:00:00+08:00" });
+  assert.deepEqual(synced.matched.map((m) => m.id), ["vit_d3"]);
+  assert.equal(e.buildSnapshot().supplements.find((s) => s.id === "vit_d3").taken, true);
+  // 次日重置，但保留个人补给清单与默认剂量
   c.nextDay();
-  x = e.buildSnapshot().supplements.find((s) => s.id === "creatine");
+  x = e.buildSnapshot().supplements.find((s) => s.id === "vit_b");
   assert.equal(x.taken, false);
-  assert.equal(x.dose, "5g");
+  assert.equal(x.dose, "1片");
+  // 移除后不再展示，且不破坏外键历史
+  e.execute("manage_supplement_plan", { action: "remove", id: "vit_b" });
+  assert.deepEqual(e.buildSnapshot().supplements.map((s) => s.id), ["vit_d3"]);
 });
 
 test("demo 种子可加载并给出校准预览", () => {

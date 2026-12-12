@@ -23,13 +23,10 @@ const presetOf = (lv) => CARB_PRESETS[lv] ?? CARB_PRESETS.standard;
 const EWMA_ALPHA = 0.25;
 const CAL_DAMPING = 0.35, CAL_MAX_STEP = 120, CAL_BOUND = 0.18;
 
-const DEFAULT_SUPPLEMENTS = [
-  ["creatine", "一水肌酸 (Creatine)", "5g", "练后 / 固定时间", 1],
-  ["caffeine", "无水咖啡因 / 氮泵", "自定义", "按个人耐受记录", 0],
-  ["whey", "分离乳清蛋白粉", "30g", "练后即刻", 1],
-  ["electrolytes", "复合电解质饮", "1000mg", "训练中饮用", 0],
-  ["omega3", "高纯度鱼油 (Omega-3)", "2000mg", "随晚餐服用", 1],
-  ["d3_mag", "维生素 D3 + 甘氨酸镁", "自定义", "依个人需求或医嘱", 1]
+// 示例补剂仅用于 --demo 演示模式；普通用户初始化时补给计划为空，由用户按真实情况自行配置
+const DEMO_SUPPLEMENTS = [
+  ["vitamin_b", "维生素 B 族", "1片", "随餐服用", 1, ["b族", "维生素b族"]],
+  ["vitamin_d3", "维生素 D3", "2000 IU", "随餐服用", 1, ["d3", "维生素d3"]]
 ];
 
 // 每 100g 可食部营养
@@ -415,12 +412,35 @@ export const TOOL_DEFS = {
       requestId: z.string().trim().min(1).max(128)
     }
   },
-  update_supplement_stack: {
-    description: "打卡今日补剂，或修改今日剂量说明",
+  manage_supplement_plan: {
+    description: "管理个人真实补给计划：新增/编辑一条（save）、停用删除一条（remove）、或整体替换为个人清单（replace）。新用户默认为空，不硬编码健身补剂。",
     shape: {
-      supplementId: z.string().describe("creatine / caffeine / whey / electrolytes / omega3 / d3_mag 等"),
+      action: z.enum(["save", "remove", "replace"]).default("save"),
+      id: z.string().trim().min(1).max(80).optional(),
+      name: z.string().trim().min(1).max(80).optional(),
+      dose: z.string().trim().max(120).optional(),
+      timing: z.string().trim().max(120).optional(),
+      activeOnRest: z.boolean().optional(),
+      aliases: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
+      medicationId: z.string().trim().max(80).nullable().optional(),
+      items: z.array(z.object({
+        id: z.string().trim().min(1).max(80).optional(),
+        name: z.string().trim().min(1).max(80),
+        dose: z.string().trim().max(120).default("按标签"),
+        timing: z.string().trim().max(120).default("每日"),
+        activeOnRest: z.boolean().default(true),
+        aliases: z.array(z.string().trim().min(1).max(60)).max(12).default([]),
+        medicationId: z.string().trim().max(80).nullable().optional()
+      })).max(30).optional()
+    }
+  },
+  update_supplement_stack: {
+    description: "打卡今日（或指定日期）个人补给，或修改当日剂量说明",
+    shape: {
+      supplementId: z.string().describe("个人补给条目 ID 或名称/别名"),
       taken: z.boolean(),
-      customDose: z.string().optional().describe("如 '400mg (腿日加量)'")
+      customDose: z.string().optional().describe("如 '2粒'"),
+      date: calendarDate.optional()
     }
   }
 };
@@ -666,6 +686,7 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
     foods: [["kcal", "REAL"]],
     meal_template_items: [["kcal", "REAL"]],
     photo_meal_drafts: [["confirmation_evidence_json", "TEXT"]],
+    supplements: [["aliases_json", "TEXT NOT NULL DEFAULT '[]'"], ["medication_id", "TEXT"], ["active", "INTEGER NOT NULL DEFAULT 1"]],
     tdee_calibrations: [["evidence_hash", "TEXT"], ["last_observation_date", "TEXT"]],
     health_ingest_events: [["payload_hash", "TEXT"]]
   })) {
@@ -703,15 +724,13 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
         .run(prof.gender, prof.age, prof.height_cm, prof.activity, prof.weightKg, formula, formula, nowIso());
       const insS = q("INSERT INTO weekly_schedule (day_index, plan, focus) VALUES (?, ?, ?)");
       NEUTRAL_SCHEDULE.forEach(([plan, focus], i) => insS.run(i, plan, focus));
-      const insSup = q("INSERT INTO supplements (id, name, dose, timing, active_on_rest, sort) VALUES (?, ?, ?, ?, ?, ?)");
-      DEFAULT_SUPPLEMENTS.forEach((s, i) => insSup.run(...s, i));
       const insF = q("INSERT INTO foods (id, name, p, c, f, created_at) VALUES (?, ?, ?, ?, ?, ?)");
       DEFAULT_FOODS.forEach((f) => insF.run(...f, nowIso()));
-      journal("SYSTEM_INIT", "init", {}, "数据库初始化：默认基础档案与食材库已写入（碳水循环/训练排期默认关闭，可按需开启）");
+      journal("SYSTEM_INIT", "init", {}, "数据库初始化：默认基础档案与食材库已写入（碳水循环/训练排期与补给计划默认关闭/为空，按真实情况配置）");
     });
   }
 
-  // 演示数据：过去 6 天账本 + 今天的晨起打卡，呈现轻微代谢适应（显式开启碳水循环示例）
+  // 演示数据：过去 6 天账本 + 今天的晨起打卡，呈现轻微代谢适应（显式开启碳水循环与示例补给）
   function seedDemo() {
     if (q("SELECT COUNT(*) AS n FROM daily_ledger").get().n > 0) return;
     const t = today();
@@ -728,6 +747,8 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
       q("UPDATE user_profile SET carb_cycling_enabled = 1 WHERE id = 1").run();
       const updS = q("UPDATE weekly_schedule SET plan = ?, focus = ? WHERE day_index = ?");
       TRAINING_SPLIT_TEMPLATES.hypertrophy_4day.schedule.forEach(([plan, focus], i) => updS.run(plan, focus, i));
+      const insSup = q("INSERT OR IGNORE INTO supplements (id, name, dose, timing, active_on_rest, sort, aliases_json, active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)");
+      DEMO_SUPPLEMENTS.forEach(([id, name, dose, timing, activeOnRest, aliases], i) => insSup.run(id, name, dose, timing, activeOnRest, i, JSON.stringify(aliases)));
       const ins = q(`INSERT INTO daily_ledger (date, carb_level, is_training_day, workout_focus, intake_kcal,
           p_g, c_g, f_g, target_tdee, est_glycogen_g, scale_weight_kg, dewatered_weight_kg, ewma_weight_kg,
           hrv_ms, rhr_bpm, sleep_hours, readiness_score, cns_status)
@@ -1818,16 +1839,104 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
         summary:result.duplicate?null:`按计划记账 ${e.date}【${e.slot}】${recipe.name} × ${servings} 份（拆 ${rows.length} 项原料）`};
     },
 
+    manage_supplement_plan(a) {
+      const norm = (x) => String(x ?? "").trim().toLowerCase();
+      const parseAliases = (s) => { try { return JSON.parse(s || "[]"); } catch { return []; } };
+      const listActive = () => q("SELECT * FROM supplements WHERE active = 1 ORDER BY sort, name").all().map((s) => ({
+        id: s.id, name: s.name, dose: s.dose, timing: s.timing, activeOnRest: !!s.active_on_rest,
+        aliases: parseAliases(s.aliases_json), medicationId: s.medication_id ?? null
+      }));
+      const upsertOne = (item, sortOverride) => {
+        const all = q("SELECT * FROM supplements").all();
+        const prev = item.id ? all.find((x) => x.id === item.id)
+          : all.find((x) => norm(x.name) === norm(item.name));
+        const id = prev?.id ?? item.id ?? ("sup_" + randomUUID().slice(0, 12));
+        const maxSort = q("SELECT COALESCE(MAX(sort), -1) AS m FROM supplements").get().m;
+        const next = {
+          name: item.name ?? prev?.name,
+          dose: item.dose !== undefined ? item.dose : (prev?.dose ?? "按标签"),
+          timing: item.timing !== undefined ? item.timing : (prev?.timing ?? "每日"),
+          activeOnRest: item.activeOnRest !== undefined ? (item.activeOnRest ? 1 : 0) : (prev?.active_on_rest ?? 1),
+          sort: sortOverride ?? prev?.sort ?? (maxSort + 1),
+          aliases: item.aliases !== undefined ? item.aliases : parseAliases(prev?.aliases_json),
+          medicationId: item.medicationId !== undefined ? (item.medicationId || null) : (prev?.medication_id ?? null)
+        };
+        if (!next.name) throw new ToolError("补给条目必须有名称");
+        q(`INSERT INTO supplements (id, name, dose, timing, active_on_rest, sort, aliases_json, medication_id, active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+           ON CONFLICT(id) DO UPDATE SET name = excluded.name, dose = excluded.dose, timing = excluded.timing,
+             active_on_rest = excluded.active_on_rest, sort = excluded.sort, aliases_json = excluded.aliases_json,
+             medication_id = excluded.medication_id, active = 1`)
+          .run(id, next.name, next.dose, next.timing, next.activeOnRest, next.sort, JSON.stringify(next.aliases), next.medicationId);
+        return { id, name: next.name };
+      };
+      if (a.action === "replace") {
+        if (!Array.isArray(a.items)) throw new ToolError("replace 需要提供 items 数组（可为空数组以清空补给计划）");
+        tx(() => {
+          q("UPDATE supplements SET active = 0").run();
+          a.items.forEach((item, idx) => upsertOne(item, idx));
+        });
+        const list = listActive();
+        return { result: { ok: true, supplements: list }, summary: `补给计划已更新（共 ${list.length} 项：${list.map((x) => x.name).join("、") || "空"}）` };
+      }
+      if (a.action === "remove") {
+        const all = q("SELECT * FROM supplements WHERE active = 1").all();
+        const target = a.id ? all.find((x) => x.id === a.id) : a.name ? all.find((x) => norm(x.name) === norm(a.name)) : null;
+        if (!target) throw new ToolError("补给计划里没有这一项");
+        q("UPDATE supplements SET active = 0 WHERE id = ?").run(target.id);
+        return { result: { ok: true, removedId: target.id, supplements: listActive() }, summary: `补给计划移除：${target.name}` };
+      }
+      // save (add or update)
+      if (!a.id && !a.name) throw new ToolError("新增补给需要 name，修改需要 id 或 name");
+      const saved = tx(() => upsertOne(a));
+      return { result: { ok: true, id: saved.id, supplements: listActive() }, summary: `补给计划保存：${saved.name}` };
+    },
+
     update_supplement_stack(a) {
-      const s = q("SELECT * FROM supplements WHERE id = ?").get(a.supplementId);
-      if (!s) throw new ToolError(`未知补剂 ${a.supplementId}`);
+      const norm = (x) => String(x ?? "").trim().toLowerCase();
+      const targetKey = norm(a.supplementId);
+      const all = q("SELECT * FROM supplements WHERE active = 1").all();
+      const s = all.find((x) => x.id === a.supplementId)
+        ?? all.find((x) => norm(x.name) === targetKey || (() => { try { return JSON.parse(x.aliases_json || "[]"); } catch { return []; } })().some((al) => norm(al) === targetKey));
+      if (!s) throw new ToolError(`未知补给 ${a.supplementId}`);
+      const d = a.date ?? today();
+      if (d > today()) throw new ToolError("不能打卡未来日期的补给");
       q(`INSERT INTO supplement_log (date, supplement_id, taken, custom_dose) VALUES (?, ?, ?, ?)
          ON CONFLICT(date, supplement_id) DO UPDATE SET taken = excluded.taken,
            custom_dose = COALESCE(excluded.custom_dose, supplement_log.custom_dose)`)
-        .run(today(), a.supplementId, a.taken ? 1 : 0, a.customDose ?? null);
-      return { result: { ok: true }, summary: `补剂 ${s.name} → ${a.taken ? "已服用" : "待服用"}${a.customDose ? ` (${a.customDose})` : ""}` };
+        .run(d, s.id, a.taken ? 1 : 0, a.customDose ?? null);
+      return { result: { ok: true, id: s.id, date: d, taken: a.taken }, summary: `补给 ${s.name} → ${a.taken ? "已服用" : "待服用"}${a.customDose ? ` (${a.customDose})` : ""}` };
     }
   };
+
+  // Statebar / medicine-cabinet dose sync: if a logged dose matches an active personal supplement
+  // (by linked medicationId, or case-insensitive name/alias), tick that day's supplement check-in.
+  function syncSupplementFromDose({ medicationId = null, medicationName = "", saidAs = "", amount = null, takenAt = null } = {}) {
+    const norm = (x) => String(x ?? "").trim().toLowerCase();
+    const keys = new Set([norm(medicationName), norm(saidAs)].filter(Boolean));
+    const date = takenAt && Number.isFinite(Date.parse(takenAt)) ? localDateStr(new Date(takenAt), timeZone) : today();
+    if (date > today()) return { matched: [], date };
+    const rows = q("SELECT * FROM supplements WHERE active = 1 ORDER BY sort").all();
+    const matched = [];
+    for (const s of rows) {
+      let aliases = [];
+      try { aliases = JSON.parse(s.aliases_json || "[]"); } catch {}
+      const ownKeys = [norm(s.name), ...aliases.map(norm)].filter(Boolean);
+      const hit = (medicationId && s.medication_id && s.medication_id === medicationId)
+        || ownKeys.some((k) => keys.has(k));
+      if (!hit) continue;
+      q(`INSERT INTO supplement_log (date, supplement_id, taken, custom_dose) VALUES (?, ?, 1, ?)
+         ON CONFLICT(date, supplement_id) DO UPDATE SET taken = 1,
+           custom_dose = COALESCE(excluded.custom_dose, supplement_log.custom_dose)`)
+        .run(date, s.id, amount || null);
+      matched.push({ id: s.id, name: s.name });
+    }
+    if (matched.length) {
+      journal("STATEBAR_SYNC", "sync_supplement_from_dose", { date, medicationId, medicationName, matched },
+        `服药同步补给打卡：${matched.map((x) => x.name).join("、")}${amount ? ` (${amount})` : ""}`);
+    }
+    return { matched, date };
+  }
 
   // ---------- 快照 ----------
   function buildSnapshot() {
@@ -1867,12 +1976,17 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
     }
 
     const supplements = q(`SELECT s.*, COALESCE(l.taken, 0) AS taken, l.custom_dose FROM supplements s
-      LEFT JOIN supplement_log l ON l.supplement_id = s.id AND l.date = ? ORDER BY s.sort`).all(t)
-      .map((s) => ({
-        id: s.id, name: s.name, timing: s.timing,
-        dose: s.custom_dose || s.dose, taken: !!s.taken,
-        muted: cycling && !row.is_training_day && !s.active_on_rest
-      }));
+      LEFT JOIN supplement_log l ON l.supplement_id = s.id AND l.date = ? WHERE s.active = 1 ORDER BY s.sort, s.name`).all(t)
+      .map((s) => {
+        let aliases = [];
+        try { aliases = JSON.parse(s.aliases_json || "[]"); } catch {}
+        return {
+          id: s.id, name: s.name, timing: s.timing,
+          dose: s.custom_dose || s.dose, baseDose: s.dose, taken: !!s.taken,
+          activeOnRest: !!s.active_on_rest, aliases, medicationId: s.medication_id ?? null,
+          muted: cycling && !row.is_training_day && !s.active_on_rest
+        };
+      });
 
     const journals = q("SELECT * FROM mcp_event_journal ORDER BY id DESC LIMIT 12").all();
 
@@ -1927,6 +2041,7 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
   return {
     execute,
     buildSnapshot,
+    syncSupplementFromDose,
     labelFoods,
     importLabelFoods,
     foodExists: (id) => !!q("SELECT 1 FROM foods WHERE id=?").get(id),

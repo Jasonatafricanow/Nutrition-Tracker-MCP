@@ -318,9 +318,10 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
       const id = prev?.id ?? 'med_' + randomUUID();
       const finalName = n || prev.name;
       const finalAliases = aliases === undefined ? JSON.parse(prev?.aliases ?? '[]') : list(aliases);
+      const norm = s => String(s ?? '').trim().toLowerCase();
       for (const other of q('SELECT * FROM medications WHERE id<>?').all(id)) {
-        const taken = [other.name, ...JSON.parse(other.aliases)];
-        const clash = [finalName, ...finalAliases].find(x => taken.includes(x));
+        const taken = [other.name, ...JSON.parse(other.aliases)].map(norm);
+        const clash = [finalName, ...finalAliases].find(x => taken.includes(norm(x)));
         if (clash) throw Error(`「${clash}」已经是药箱里「${other.name}」的名字或别名；要改那一条就带 medicationId=${other.id}`);
       }
       const keep = (v, col, f = x => x) => (v === undefined ? (prev?.[col] ?? null) : v == null ? null : f(v));
@@ -363,10 +364,11 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
   const MODIFIED = /缓释|控释|肠溶/;
   const findMed = name => {
     const n = text(name, 60);
+    const nl = n.toLowerCase();
     const all = q('SELECT * FROM medications').all();
-    const exact = all.find(r => r.name === n || JSON.parse(r.aliases).includes(n));
+    const exact = all.find(r => r.name.trim().toLowerCase() === nl || JSON.parse(r.aliases).some(a => String(a).trim().toLowerCase() === nl));
     if (exact) return { med: exact, match: 'name', candidates: [] };
-    let cands = all.filter(r => r.ingredient && n.includes(r.ingredient));
+    let cands = all.filter(r => r.ingredient && nl.includes(r.ingredient.trim().toLowerCase()));
     const said = n.match(MODIFIED)?.[0];
     if (said) cands = cands.filter(r => r.form === said || r.name.includes(said));
     if (cands.length === 1) return { med: cands[0], match: 'ingredient', candidates: [] };
@@ -390,7 +392,7 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
     q('INSERT INTO doses(id,medication_id,medication_name,member_id,taken_at,amount,source,source_event_id,note,match,said_as) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
       .run(id, med?.id ?? null, med?.name ?? name, memberId, new Date(at).toISOString(),
         text(amount, 60) || null, source, sourceEventId ?? null, text(note, 200) || null, match, name);
-    return { ok: true, id, medication: med?.name ?? name, inCabinet: !!med, match, ...(candidates.length ? { candidates } : {}), duplicate: false };
+    return { ok: true, id, medicationId: med?.id ?? null, medication: med?.name ?? name, inCabinet: !!med, match, ...(candidates.length ? { candidates } : {}), duplicate: false };
   }
   // Per member: last dose of each medicine, when the next is allowed, how many in the last 24h.
   function meds({ memberId } = {}) {

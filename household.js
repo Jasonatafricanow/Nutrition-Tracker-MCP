@@ -89,6 +89,7 @@ export function createHousehold({configPath,dir,engineFactory,primaryEngine=null
     if(typeof tool!=='string'||tool==='get_household_context')throw Error('invalid nutrition tool');
     return memberEngine(memberId).execute(tool,args,source);
   };
+  const syncSupplementFromDose=(memberId,payload)=>memberEngine(memberId).syncSupplementFromDose?.(payload)??{matched:[]};
   // The kitchen reads what everyone ate lately (to avoid repeats) and can put a confirmed dish into a member's plan.
   const kitchen=createKitchen({database,stock,now,timeZone:zone,
     recentMeals:days=>{
@@ -189,6 +190,6 @@ export function createHousehold({configPath,dir,engineFactory,primaryEngine=null
     database.prepare('INSERT INTO mentions VALUES(?,?,?) ON CONFLICT(member_id,signal) DO UPDATE SET last_date=excluded.last_date').run(memberId,signal,day);
     return {ok:true,memberId,signal,lastMentioned:day};
   };
-  return {members,primary,assistantName,member,memberTool,logObservation,observations,context,acknowledge,stock,kitchen,timeline,shareLabelFoods,
+  return {members,primary,assistantName,member,memberTool,syncSupplementFromDose,logObservation,observations,context,acknowledge,stock,kitchen,timeline,shareLabelFoods,
     close(){for(const [id,e] of engines)if(id!==primary)e.close();database.close();}};
 }

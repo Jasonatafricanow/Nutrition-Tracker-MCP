@@ -333,6 +333,12 @@ app.post("/api/dose-webhook", authorizeWebhook, (req,res)=>{
     if(!b.sourceEventId||typeof b.sourceEventId!=='string')return res.status(400).json({ok:false,error:"sourceEventId required"});
     const out=household.stock.logDose({memberId,medication:b.medication,takenAt:b.takenAt,amount:b.amount,
       sourceEventId:b.sourceEventId,source:b.source?`statebar:${b.source}`:'statebar',note:b.note,void:b.void===true,reason:b.reason});
+    if(b.void!==true&&out.ok&&!out.duplicate){
+      try{
+        const synced=household.syncSupplementFromDose(memberId,{medicationId:out.medicationId,medicationName:out.medication,saidAs:b.medication,amount:b.amount,takenAt:b.takenAt});
+        if(synced?.matched?.length)out.supplementsSynced=synced.matched;
+      }catch{}
+    }
     broadcast();
     return res.json(out);
   }catch(e){return res.status(400).json({ok:false,error:e.message});}

@@ -111,3 +111,13 @@ test('medicine: a box registered by an older version still picks up its earlier 
   const again = createHomeStock({ database, now: at(T0) });
   assert.equal(again.timeline({ memberIds: ['owner'] }).members[0].events[0].inCabinet, true);
 });
+
+test('medicine: alias and name matching is case-insensitive (D3 matches d3, 维生素B族 matches 维生素b族)', () => {
+  const s = stock();
+  const saved = s.medSave({ name: '维生素D3软胶囊', aliases: ['d3', '维生素D3'], forMembers: ['owner'], dose: '2000 IU' });
+  const dose = s.logDose({ memberId: 'owner', medication: 'D3', takenAt: '2026-11-20T08:00:00+08:00', amount: '1粒', sourceEventId: 'case-1' });
+  assert.equal(dose.inCabinet, true);
+  assert.equal(dose.medicationId, saved.medication.id);
+  assert.equal(dose.medication, '维生素D3软胶囊');
+  assert.throws(() => s.medSave({ name: '维生素D3测试', aliases: ['D3'] }), /已经是药箱里/);
+});
