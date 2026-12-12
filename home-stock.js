@@ -32,20 +32,31 @@ export function stripFlavors(name) {
   const raw = String(name ?? '').trim();
   const cleaned = raw
     .replace(/[（(][^）)]*(?:风味|口味|味)[^）)]*[）)]/g, ' ')
-    .replace(/(?<![卤调])[^\s（）()、,，/+]{1,12}?(?:风味|口味|(?<![卤调美风口])味)(?=[\u4e00-\u9fa5A-Za-z0-9]{2,})/g, ' ')
+    .replace(/(?<![卤调绝])[^\s（）()、,，/+]{1,12}?(?:风味|口味|(?<![卤调美风口绝])味)(?=[\u4e00-\u9fa5A-Za-z0-9]{2,})/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   return cleaned || raw;
 }
 const classifyKey = name => foodKey(stripFlavors(name));
 
+function isValidDate(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+// Head-aware condiment matcher: unambiguous sauces/oils match anywhere, while seasoning words that
+// commonly modify dishes/bakery (黑胡椒牛排, 孜然羊肉, 红糖馒头, 蜂蜜蛋糕, 沙拉酱三明治, 冰糖葫芦)
+// only match when they are the product head (not followed by CJK food nouns).
+const CONDIMENT_RE = /(?:豆瓣酱|辣椒酱|拌饭酱|黄豆酱|甜面酱|蚝油|酱油|生抽|老抽|米醋|陈醋|香醋|白醋|^醋$|料酒|食用油|花生油|菜籽油|橄榄油|玉米油|香油|麻油|鸡精|味精|食盐|^盐$|淀粉|生粉|八角|桂皮|香料|调料|火锅底料|腐乳)|(?:番茄酱|沙拉酱|芝麻酱|花生酱|白糖|冰糖|红糖|蜂蜜|花椒|胡椒|孜然)(?:粉|粒|碎|酱|膏|浆|块|罐|瓶|袋|装)?(?![\u4e00-\u9fa5])/;
+
 // How the food is kept. Not said = the usual way for that food (rule `home`), shown as assumed.
 export const STORAGE = { fridge: '冷藏', freezer: '冷冻', room: '常温' };
 const STORAGE_WORDS = { 冷藏: 'fridge', 冷冻: 'freezer', 常温: 'room' };
 // Common shelf life in days per way of keeping, used only when the agent gives none: a rough guess to put things
 // in order of use, not a food-safety verdict. First match wins on classifyKey(name) (flavors stripped, synonyms normalized).
-// Order matters: packaged shelf-stable goods, condiments, drinks, dry staples, snacks, bakery, cured/pickled,
-// dairy and eggs MUST come before raw meat / seafood / vegetables so "鲜鸡蛋" does not match "鸡" and "牛奶" does not match "牛".
+// Order matters: freeze-dried, frozen, head-condiments, fresh bakery/sandwiches/leftovers, dairy, drinks,
+// dry staples (with sprout/cooked-rice lookaheads), snacks, pickled/braised, and eggs MUST precede raw meat/veg.
 export const SHELF_LIFE = [
   // 1. Freeze-dried & dry goods (must precede 冻 / 菇 / 蔬菜 / 水果)
   { re: /冻干|干香菇|干木耳|干贝|干海带|紫菜|银耳|葡萄干|红枣干|果干|干辣椒|茶叶|茶包/, fridge: 180, room: 180, freezer: 365, home: 'room' },
@@ -53,37 +64,37 @@ export const SHELF_LIFE = [
   { re: /冰淇淋|雪糕|冰棒|冰棍|雪泥|冰激凌/, fridge: 0, room: 0, freezer: 180, home: 'freezer' },
   // 3. Explicit frozen items & frozen dim-sum / sausages
   { re: /冷冻|速冻|冻肉|冻虾|冻鱼|水饺|饺子(?!皮)|馄饨|抄手|汤圆|手抓饼|抓饼|烤肠|火山石烤肠|脆皮肠|肉丸|鱼丸|贡丸|牛丸|虾滑|鸡米花|鸡块|培根/, fridge: 3, room: 0, freezer: 90, home: 'freezer' },
-  // 4. Condiments, sauces, oils & seasonings (before 葱 / 番茄 / 辣椒 / 豆腐 / 鸡)
-  { re: /豆瓣酱|辣椒酱|番茄酱|沙拉酱|芝麻酱|花生酱|拌饭酱|黄豆酱|甜面酱|蚝油|酱油|生抽|老抽|米醋|陈醋|香醋|白醋|^醋$|料酒|食用油|花生油|菜籽油|橄榄油|玉米油|香油|麻油|鸡精|味精|食盐|^盐$|白糖|冰糖|红糖|蜂蜜|淀粉|生粉|花椒|八角|桂皮|胡椒|孜然|香料|调料|火锅底料|腐乳/, fridge: 180, room: 180, freezer: 365, home: 'room' },
-  // 5. Fresh short-life beverages vs shelf-stable bottled water / drinks / alcohol
-  { re: /鲜榨|豆浆|鲜奶茶|现磨咖啡/, fridge: 2, room: 0, freezer: 30, home: 'fridge' },
-  { re: /饮用水|天然水|矿泉水|纯净水|苏打水|气泡水|可乐|雪碧|汽水|椰汁|椰子水|杏仁露|核桃露|凉茶|茶饮|乌龙茶|绿茶|红茶|咖啡|果汁|饮料|啤酒|红酒|白酒|葡萄酒|黄酒|清酒|精酿/, fridge: 180, room: 180, freezer: 180, home: 'room' },
-  // 6. Sandwiches & chilled fresh cream pastries (before dry grains/beans/meats so 红豆面包/燕麦面包/鸡蛋三明治 never match dry beans or raw meat)
-  { re: /三明治|汉堡|饭团|寿司|慕斯|提拉米苏|奶油蛋糕|鲜奶蛋糕|泡芙|蛋挞|布丁|双皮奶/, fridge: 3, room: 1, freezer: 30, home: 'fridge' },
-  // 7. Short-life bakery & cakes (before 山药 / 红豆 / 绿豆 / 燕麦 / 蟹 / 贝)
+  // 4. Condiments, sauces, oils & seasonings (head-aware so 黑胡椒牛排 / 红糖馒头 / 蜂蜜蛋糕 never match)
+  { re: CONDIMENT_RE, fridge: 180, room: 180, freezer: 365, home: 'room' },
+  // 5. Sandwiches, fresh cream pastries & candied hawthorn (before bakery/dairy/eggs/meat)
+  { re: /三明治|汉堡|饭团|寿司|慕斯|提拉米苏|奶油蛋糕|鲜奶蛋糕|泡芙|蛋挞|布丁|双皮奶|糖葫芦/, fridge: 3, room: 1, freezer: 30, home: 'fridge' },
+  // 6. Short-life bakery & cakes (before drinks/dry beans/snacks so 咖啡蛋糕/红豆山药饼面包/蜂蜜吐司 match here)
   { re: /小贝|蛋糕|面包|吐司|可颂|贝果|碱水|欧包|肉松饼|绿豆糕|蛋黄酥|月饼|华夫饼|松饼/, fridge: 7, room: 5, freezer: 30, home: 'room' },
-  // 8. Steamed buns, dumpling wrappers, youtiao (before 南瓜 / 紫薯 / 红豆 / 鸡蛋 / 猪肉)
+  // 7. Steamed buns, dumpling wrappers, youtiao (before dairy/eggs/beans/meat)
   { re: /馒头|包子|芝麻包|花卷|烧麦|烧卖|小油条|油条|发糕|窝头|年糕|饺子皮|馄饨皮/, fridge: 7, room: 3, freezer: 60, home: 'fridge' },
-  // 9. Dry grains, instant noodles, pasta & flour (before 香菇 / 牛肉 / 猪肉 / 鸡)
-  { re: /大米|东北米|糯米|糙米|小米(?!椒)|燕麦|麦片|挂面|意面|方便面|泡面|韩式拉面|拉面|螺蛳粉|酸辣粉|米粉|米线|河粉|粉丝|粉条|面粉|玉米面|绿豆|红豆|黄豆|黑豆|杂粮|干面/, fridge: 180, room: 180, freezer: 365, home: 'room' },
-  // 10. Chilled fresh/semi-fresh noodles & meal kits
-  { re: /豌杂小面|重庆小面|小面|鲜面|湿面|碱面|乌冬|冷面|拌面/, fridge: 14, room: 5, freezer: 60, home: 'fridge' },
-  // 11. Packaged snacks, jerky, crackers, chips, nuts & candy (before 葱 / 玉米 / 猪肉 / 牛肉 / 桃 / 蛋)
-  { re: /薯片|薯条|锅巴|玉米棒|爆米花|饼干|苏打饼|曲奇|威化|苦荞片|米饼|仙贝|虾条|虾片|辣条|素肉|豆干|魔芋爽|猪肉脯|牛肉干|肉干|肉松(?!小贝|三明治)|鱼干|鱿鱼丝|海苔|坚果|核桃|巴旦木|腰果|开心果|花生|瓜子|杏仁|巧克力|糖果|果冻|软糖|口香糖|蛋卷|沙琪玛|蛋黄派|麻花|零食/, fridge: 120, room: 120, freezer: 180, home: 'room' },
-  // 12. Pickled / cured / canned goods & packaged braised snacks (before 黄瓜 / 鸭 / 猪 / 菜)
-  { re: /酸菜|泡菜|榨菜|乳黄瓜|酱黄瓜|萝卜干|梅干菜|橄榄菜|外婆菜|雪菜|腌菜|咸菜|罐头|午餐肉|火腿肠|火腿|腊肉|腊肠|香肠|萨拉米/, fridge: 30, room: 30, freezer: 90, home: 'fridge' },
-  { re: /周黑鸭|煌上煌|绝味|卤鸭|酱鸭|鸭脖|鸭掌|鸭翅|凤爪|鸡爪|卤蛋/, fridge: 7, room: 2, freezer: 60, home: 'fridge' },
-  // 13. Dairy (before 牛 / 莓)
+  // 8. Leftovers, cooked rice & fresh deli (before eggs/dry rice so 鸡蛋炒饭 & 大米饭 get 2d, not 21d/180d)
+  { re: /剩菜|熟食|卤味|卤肉|凉拌|双档|大杂烩|盒饭|便当|炒饭|大米饭|米饭/, fridge: 2, room: 0, freezer: 30, home: 'fridge' },
+  // 9. Dairy (before drinks & snacks so 乳酸菌饮料 / 巧克力酸奶 / 核桃牛奶 match Dairy)
   { re: /酸奶|优格|发酵乳|乳酸菌|养乐多|奶酪|芝士|乳酪|黄油|淡奶油/, fridge: 14, room: 1, freezer: 60, home: 'fridge' },
   { re: /零乳糖牛奶|纯牛奶|常温奶|特仑苏|金典|盒装奶|旺仔牛奶/, fridge: 14, room: 120, freezer: 30, home: 'room' },
   { re: /鲜奶|鲜牛奶|巴氏|低脂牛奶|全脂牛奶|脱脂牛奶|高钙.*牛奶|牛奶|牛乳/, fridge: 10, room: 1, freezer: 30, home: 'fridge' },
-  // 14. Eggs (before 鸡 / 鸭)
+  // 10. Fresh short-life beverages vs shelf-stable bottled water / drinks / alcohol (guard 啤酒鸭)
+  { re: /鲜榨|豆浆|鲜奶茶|现磨咖啡/, fridge: 2, room: 0, freezer: 30, home: 'fridge' },
+  { re: /饮用水|天然水|矿泉水|纯净水|苏打水|气泡水|可乐|雪碧|汽水|椰汁|椰子水|杏仁露|核桃露|凉茶|茶饮|乌龙茶|绿茶|红茶|咖啡|果汁|饮料|啤酒(?!鸭|鸡|鹅|肉|鱼)|红酒(?!牛|炖)|白酒|葡萄酒|黄酒(?!鸡|虾)|清酒|精酿/, fridge: 180, room: 180, freezer: 180, home: 'room' },
+  // 11. Dry grains, instant noodles, pasta & dry beans (negative lookaheads protect 绿豆芽/黄豆芽/大米饭/红豆包)
+  { re: /大米(?!饭)|东北米|糯米|糙米|小米(?!椒)|燕麦|麦片|挂面|意面|方便面|泡面|韩式拉面|拉面|螺蛳粉|酸辣粉|米粉|米线|河粉|粉丝|粉条|面粉|玉米面|绿豆(?!芽|糕|沙|汤|冰)|红豆(?!包|沙|糕|饼|吐司|面包|汤|冰)|黄豆(?!芽|腐|浆|酱)|黑豆(?!浆|腐)|杂粮|干面/, fridge: 180, room: 180, freezer: 365, home: 'room' },
+  // 12. Chilled fresh/semi-fresh noodles & meal kits
+  { re: /豌杂小面|重庆小面|小面|鲜面|湿面|碱面|乌冬|冷面|拌面/, fridge: 14, room: 5, freezer: 60, home: 'fridge' },
+  // 13. Packaged snacks, jerky, crackers, chips, nuts & candy (before 葱 / 玉米 / 猪肉 / 牛肉 / 桃 / 蛋)
+  { re: /薯片|薯条|锅巴|玉米棒|爆米花|饼干|苏打饼|曲奇|威化|苦荞片|米饼|仙贝|虾条|虾片|辣条|素肉|豆干|魔芋爽|猪肉脯|牛肉干|肉干|肉松(?!小贝|三明治)|鱼干|鱿鱼丝|海苔|坚果|核桃|巴旦木|腰果|开心果|花生|瓜子|杏仁|巧克力|糖果|果冻|软糖|口香糖|蛋卷|沙琪玛|蛋黄派|麻花|零食/, fridge: 120, room: 120, freezer: 180, home: 'room' },
+  // 14. Pickled / cured / canned goods & packaged braised snacks (before 黄瓜 / 鸭 / 猪 / 菜)
+  { re: /酸菜|泡菜|榨菜|乳黄瓜|酱黄瓜|萝卜干|梅干菜|橄榄菜|外婆菜|雪菜|腌菜|咸菜|罐头|午餐肉|火腿肠|火腿|腊肉|腊肠|香肠|萨拉米/, fridge: 30, room: 30, freezer: 90, home: 'fridge' },
+  { re: /周黑鸭|煌上煌|绝味|卤鸭|酱鸭|鸭脖|鸭掌|鸭翅|凤爪|鸡爪|卤蛋/, fridge: 7, room: 2, freezer: 60, home: 'fridge' },
+  // 15. Eggs (before 鸡 / 鸭)
   { re: /皮蛋|松花蛋|咸鸭蛋|咸蛋/, fridge: 90, room: 60, freezer: 90, home: 'room' },
   { re: /鸡蛋|鲜鸡蛋|土鸡蛋|鸭蛋|鹅蛋|鹌鹑蛋|鲜蛋|^蛋$/, fridge: 21, room: 10, freezer: 30, home: 'fridge' },
-  // 15. Leftovers & fresh deli
-  { re: /剩菜|熟食|卤味|卤肉|凉拌|双档|大杂烩|盒饭|便当|炒饭|米饭/, fridge: 2, room: 0, freezer: 30, home: 'fridge' },
-  // 16. Tofu & fresh soy products
-  { re: /豆腐|豆皮|千张|百叶|豆芽|腐竹/, fridge: 4, room: 1, freezer: 30, home: 'fridge' },
+  // 16. Tofu & fresh soy products / bean sprouts
+  { re: /豆腐|豆皮|千张|百叶|绿豆芽|黄豆芽|豆芽|腐竹/, fridge: 4, room: 1, freezer: 30, home: 'fridge' },
   // 17. Leafy greens & fresh stems (鸡毛菜 before 鸡; 蒜苔/蒜苗 before 蒜; 洋葱 before 葱)
   { re: /洋葱/, fridge: 30, room: 21, freezer: 60, home: 'room' },
   { re: /鸡毛菜|菠菜|生菜|油麦|空心菜|小白菜|青菜|韭菜|香菜|小葱|香葱|大葱|葱花|^葱$|蒜苗|茼蒿|苋菜|莴笋叶/, fridge: 4, room: 1, freezer: 30, home: 'fridge' },
@@ -108,14 +119,14 @@ const OTHER_FOOD = { fridge: 7, room: 7, freezer: 60, home: 'fridge' };
 
 // What kind of food, from its name (with flavors stripped), to group the fridge list. First match wins.
 export const FOOD_CATEGORIES = [
-  ['调料', /豆瓣酱|辣椒酱|番茄酱|沙拉酱|芝麻酱|花生酱|酱油|生抽|老抽|蚝油|醋|料酒|味精|鸡精|调料|香料|花椒|八角|桂皮|胡椒|孜然|淀粉|生粉|白糖|冰糖|红糖|蜂蜜|食盐|^盐$|食用油|花生油|菜籽油|橄榄油|香油|麻油|火锅底料|腐乳/],
-  ['饮料', /啤酒|红酒|白酒|葡萄酒|黄酒|清酒|精酿|饮用水|天然水|矿泉水|纯净水|苏打水|气泡水|椰子水|椰汁|果汁|汽水|可乐|雪碧|饮料|咖啡|茶饮|乌龙茶|绿茶|红茶|奶茶|豆浆|凉茶/],
+  ['调料', CONDIMENT_RE],
+  ['熟食', /周黑鸭|煌上煌|绝味|卤鸭|酱鸭|鸭脖|鸭掌|鸭翅|凤爪|鸡爪|卤蛋|剩菜|熟食|卤味|卤肉|凉拌|双档|大杂烩|乳黄瓜|酱黄瓜|榨菜|外婆菜|香干|大米饭|米饭|盒饭|便当|炒饭/],
+  ['主食', /小面|面条|挂面|拉面|乌冬|意面|方便面|泡面|螺蛳粉|酸辣粉|米粉|米线|河粉|粉丝|粉条|水饺|饺子|馄饨|抄手|包子|芝麻包|馒头|花卷|烧麦|烧卖|油条|手抓饼|三明治|汉堡|饭团|吐司|面包|可颂|贝果|大米(?!饭)|东北米|糯米|糙米|小米(?!椒)|年糕|汤圆|燕麦|麦片|面粉|发糕|窝头/],
+  ['蛋奶豆制品', /牛奶|鲜奶|牛乳|酸奶|发酵乳|优格|乳酸菌|养乐多|乳酪|奶酪|芝士|黄油|淡奶油|鸡蛋|鸭蛋|鹅蛋|鹌鹑蛋|鲜蛋|皮蛋|咸蛋|^蛋$|豆腐|豆皮|千张|腐竹|百叶/],
   ['零食', /冻干|蛋糕|泡芙|饼干|苏打饼|曲奇|威化|苦荞片|锅巴|辣条|薯片|薯条|玉米棒|爆米花|巧克力|冰淇淋|雪糕|冰棒|糖葫芦|糖果|果冻|软糖|坚果|核桃|巴旦木|腰果|开心果|花生|瓜子|杏仁|海苔|零食|小贝|蛋挞|布丁|猪肉脯|牛肉干|肉干|素肉|豆干|魔芋爽|仙贝|虾条|虾片|蛋卷|沙琪玛|蛋黄派|麻花/],
-  ['熟食', /周黑鸭|煌上煌|绝味|卤鸭|酱鸭|鸭脖|鸭掌|鸭翅|凤爪|鸡爪|卤蛋|剩菜|熟食|卤味|卤肉|凉拌|双档|大杂烩|乳黄瓜|酱黄瓜|榨菜|外婆菜|香干|米饭|盒饭|便当|炒饭/],
-  ['主食', /小面|面条|挂面|拉面|乌冬|意面|方便面|泡面|螺蛳粉|酸辣粉|米粉|米线|河粉|粉丝|粉条|水饺|饺子|馄饨|抄手|包子|芝麻包|馒头|花卷|烧麦|烧卖|油条|手抓饼|三明治|汉堡|饭团|吐司|面包|可颂|贝果|大米|东北米|糯米|糙米|小米(?!椒)|年糕|汤圆|燕麦|麦片|面粉|发糕|窝头/],
-  ['蛋奶豆制品', /牛奶|鲜奶|牛乳|酸奶|发酵乳|优格|乳酪|奶酪|芝士|黄油|淡奶油|鸡蛋|鸭蛋|鹅蛋|鹌鹑蛋|鲜蛋|皮蛋|咸蛋|^蛋$|豆腐|豆皮|千张|腐竹|百叶/],
+  ['饮料', /啤酒(?!鸭|鸡|鹅|肉|鱼)|红酒(?!牛|炖)|白酒|葡萄酒|黄酒(?!鸡|虾)|清酒|精酿|饮用水|天然水|矿泉水|纯净水|苏打水|气泡水|椰子水|椰汁|果汁|汽水|可乐|雪碧|饮料|咖啡|茶饮|乌龙茶|绿茶|红茶|奶茶|豆浆|凉茶/],
   ['水果', /猕猴桃|奇异果|莓|葡萄|提子|苹果|梨|桃|李|杏|冬枣|鲜枣|枣|橙|橘|桔|柑|柚|柠檬|香蕉|芒果|西瓜|哈密瓜|甜瓜|香瓜|菠萝|凤梨|榴莲|荔枝|龙眼|樱桃|车厘子|石榴|柿|火龙果|木瓜|牛油果|百香果|水果/],
-  ['蔬菜', /酸菜|泡菜|菜|葱|姜|蒜|椒|瓜|茄|豆角|四季豆|豌豆|毛豆|番茄|萝卜|土豆|红薯|薯|芋|山药|南瓜|洋葱|菇|菌|木耳|笋|藕|芹|苋|蒿|西兰花|花菜|豆芽|韭|玉米|芦笋|秋葵/],
+  ['蔬菜', /酸菜|泡菜|绿豆芽|黄豆芽|豆芽|菜|葱|姜|蒜|(?<!胡|花)椒|瓜|茄|豆角|四季豆|豌豆|毛豆|番茄|萝卜|土豆|红薯|薯|芋|山药|南瓜|洋葱|菇|菌|木耳|笋|藕|芹|苋|蒿|西兰花|花菜|韭|玉米|芦笋|秋葵/],
   ['肉禽水产', /烤肠|脆皮肠|火腿|培根|腊肉|腊肠|香肠|午餐肉|鸡|鸭|鹅|猪|牛|羊|肉|排骨|肝|腩|翅|鱼|虾|蟹|贝|海鲜|蛤|鱿|蚝|海参/],
 ];
 export const foodCategory = name => (FOOD_CATEGORIES.find(([, re]) => re.test(classifyKey(name))) ?? ['其他'])[0];
@@ -213,7 +224,7 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
     if (!Array.isArray(items) || !items.length || items.length > 60) throw Error('items: 1–60 items');
     if (!['text', 'receipt', 'photo'].includes(source)) throw Error('source must be text, receipt or photo');
     const day = date ?? today();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today()) throw Error('date must be today or earlier (YYYY-MM-DD)');
+    if (!isValidDate(day) || day > today()) throw Error('date must be today or earlier (YYYY-MM-DD)');
     return once(requestId, () => {
       const added = items.map(raw => {
         const name = text(raw?.name, 60);
@@ -222,7 +233,7 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
         const rule = shelfRule(name);
         let expires, basis;
         if (raw.expiresOn) {
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.expiresOn)) throw Error('expiresOn must be YYYY-MM-DD');
+          if (!isValidDate(raw.expiresOn)) throw Error('expiresOn must be a valid YYYY-MM-DD date');
           expires = raw.expiresOn; basis = 'stated';
         } else if (raw.shelfLifeDays != null) {
           const d = Number(raw.shelfLifeDays);
@@ -295,7 +306,7 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
   function pantryEdit({ itemId, name, newName, quantity, expiresOn, foodId, storage, requestId, by } = {}) {
     return once(requestId, () => {
       const { row, batch } = findItem({ itemId, name });
-      if (expiresOn != null && !/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)) throw Error('expiresOn must be YYYY-MM-DD');
+      if (expiresOn != null && !isValidDate(expiresOn)) throw Error('expiresOn must be a valid YYYY-MM-DD date');
       const rule = shelfRule(row.name);
       const was = row.storage ?? rule.home;
       const keep = storage === undefined ? row.storage : storageOf(storage);
@@ -424,7 +435,7 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
     if (!medicationId && !n) throw Error('name required');
     if (form != null && !FORMS.includes(form)) throw Error(`form must be one of ${FORMS.join('/')}`);
     if (ruleSource != null && !RULE_SOURCES.includes(ruleSource)) throw Error(`ruleSource must be one of ${RULE_SOURCES.join('/')}`);
-    if (expiresOn != null && !/^\d{4}-\d{2}(-\d{2})?$/.test(expiresOn)) throw Error('expiresOn must be YYYY-MM or YYYY-MM-DD');
+    if (expiresOn != null && !(/^\d{4}-(0[1-9]|1[0-2])$/.test(expiresOn) || isValidDate(expiresOn))) throw Error('expiresOn must be a valid YYYY-MM or YYYY-MM-DD');
     if (minIntervalHours != null && !(Number(minIntervalHours) > 0 && Number(minIntervalHours) <= 168)) throw Error('minIntervalHours must be 0–168');
     if (maxPerDay != null && !(Number.isInteger(maxPerDay) && maxPerDay > 0 && maxPerDay <= 24)) throw Error('maxPerDay must be 1–24');
     const list = v => (Array.isArray(v) ? v : []).map(a => text(a, 40)).filter(Boolean);
@@ -672,7 +683,7 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
   function logWorkout({ memberId, activity, date, durationMin, sourceEventId, source = 'statebar', note }) {
     const name = text(activity, 40);
     if (!name) throw Error('activity required');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '') || date > today()) throw Error('date must be today or earlier (YYYY-MM-DD)');
+    if (!isValidDate(date ?? '') || date > today()) throw Error('date must be today or earlier (YYYY-MM-DD)');
     if (durationMin != null && !(Number.isInteger(durationMin) && durationMin > 0 && durationMin <= 600)) throw Error('durationMin must be 1–600');
     if (sourceEventId) {
       const prev = q('SELECT id FROM workouts WHERE source_event_id=?').get(sourceEventId);

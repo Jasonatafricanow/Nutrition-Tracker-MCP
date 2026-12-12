@@ -225,3 +225,56 @@ test('fridge: pantryAlerts categorizes expired, today, and soon items and stays 
   assert.equal(tight.expiringSoonCount, 0);
   assert.equal(tight.totalAlerts, 2);
 });
+
+test('fridge: seasoned perishables, sprouts, cooked rice, flavored dairy and 绝味 never misclassify as 180d shelf-stable', () => {
+  const db = new DatabaseSync(':memory:');
+  const s = createHomeStock({ database: db, now: at(T0) });
+  const cases = [
+    ['黑胡椒牛排', '肉禽水产', '冷藏', 2, 4],
+    ['黑胡椒鸡胸肉', '肉禽水产', '冷藏', 2, 4],
+    ['孜然羊肉', '肉禽水产', '冷藏', 2, 4],
+    ['啤酒鸭', '肉禽水产', '冷藏', 2, 4],
+    ['红糖馒头', '主食', '冷藏', 5, 10],
+    ['蜂蜜蛋糕', '零食', '常温', 3, 7],
+    ['蜂蜜吐司', '主食', '常温', 3, 7],
+    ['咖啡蛋糕', '零食', '常温', 3, 7],
+    ['沙拉酱三明治', '主食', '冷藏', 2, 4],
+    ['冰糖葫芦', '零食', '冷藏', 2, 4],
+    ['绿豆芽', '蔬菜', '冷藏', 3, 5],
+    ['黄豆芽', '蔬菜', '冷藏', 3, 5],
+    ['大米饭', '熟食', '冷藏', 1, 3],
+    ['鸡蛋炒饭', '熟食', '冷藏', 1, 3],
+    ['乳酸菌饮料', '蛋奶豆制品', '冷藏', 10, 21],
+    ['巧克力酸奶', '蛋奶豆制品', '冷藏', 10, 21],
+    ['核桃牛奶', '蛋奶豆制品', '冷藏', 7, 14],
+    ['巧克力牛奶', '蛋奶豆制品', '冷藏', 7, 14],
+    ['绝味鸭架', '熟食', '冷藏', 5, 10],
+    ['绝味藕片', '熟食', '冷藏', 5, 10],
+    // Genuine condiments still classify as 调料 / 常温 180d
+    ['黑胡椒粉', '调料', '常温', 150, 365],
+    ['海天番茄酱320g', '调料', '常温', 150, 365],
+    ['丘比沙拉酱', '调料', '常温', 150, 365],
+    ['百花蜂蜜', '调料', '常温', 150, 365],
+    ['老冰糖', '调料', '常温', 150, 365],
+  ];
+  s.pantryAdd({ items: cases.map(([name]) => ({ name })) });
+  const list = s.pantry().items;
+  for (const [name, expCat, expStor, minD, maxD] of cases) {
+    const item = list.find(i => i.name === name);
+    assert.ok(item, `missing ${name}`);
+    assert.equal(item.category, expCat, `${name} category: got ${item.category}, expected ${expCat}`);
+    assert.equal(item.storage, expStor, `${name} storage: got ${item.storage}, expected ${expStor}`);
+    assert.ok(item.daysLeft >= minD && item.daysLeft <= maxD, `${name} daysLeft=${item.daysLeft} not in [${minD}, ${maxD}]`);
+  }
+});
+
+test('fridge & meds: invalid calendar dates (e.g. 2026-02-30) are rejected cleanly', () => {
+  const db = new DatabaseSync(':memory:');
+  const s = createHomeStock({ database: db, now: at(T0) });
+  assert.throws(() => s.pantryAdd({ items: [{ name: '牛奶', expiresOn: '2026-02-30' }] }), /valid YYYY-MM-DD/);
+  assert.throws(() => s.pantryAdd({ items: [{ name: '牛奶', expiresOn: '2026-13-01' }] }), /valid YYYY-MM-DD/);
+  const { added } = s.pantryAdd({ items: [{ name: '牛奶' }] });
+  assert.throws(() => s.pantryEdit({ itemId: added[0].id, expiresOn: '2026-02-29' }), /valid YYYY-MM-DD/);
+  assert.throws(() => s.medSave({ name: '布洛芬', expiresOn: '2026-13' }), /valid YYYY-MM/);
+  assert.throws(() => s.medSave({ name: '布洛芬', expiresOn: '2026-02-30' }), /valid YYYY-MM/);
+});

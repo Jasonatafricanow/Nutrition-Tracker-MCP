@@ -176,6 +176,8 @@ test("新用户补给计划默认为空；可自由增删改、替换，打卡�
   // 移除后不再展示，且不破坏外键历史
   e.execute("manage_supplement_plan", { action: "remove", id: "vit_b" });
   assert.deepEqual(e.buildSnapshot().supplements.map((s) => s.id), ["vit_d3"]);
+  // 非法补给 ID（含引号/脚本字符）被拒绝
+  assert.throws(() => e.execute("manage_supplement_plan", { action: "save", id: "x');alert(1)//", name: "测试" }), /参数错误/);
 });
 
 test("demo 种子可加载并给出校准预览", () => {

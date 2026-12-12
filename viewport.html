@@ -333,7 +333,7 @@
           <button data-level="medium" onclick="setLevel('medium')">中碳</button>
           <button data-level="low" onclick="setLevel('low')">低碳</button>
         </div>
-        <div id="carb-optin-hint" class="small muted hidden" style="margin-top:8px">碳水循环与训练分化默认关闭，以下方「参考算法与建议」按需开启。</div>
+        <div id="carb-optin-hint" class="small muted hidden advanced-only" style="margin-top:8px">碳水循环与训练分化默认关闭，以下方「参考算法与建议」按需开启。</div>
       </div>
     </section>
 
@@ -688,13 +688,13 @@
             <span class="box"></span>
             <span class="s-name"><b>${esc(x.name)}</b> <span class="muted small">${esc(x.dose)}</span><br><span class="small muted">休息日暂停</span></span>
           </div>` : `
-          <button class="supp ${x.taken ? "done" : ""}" onclick="toggleSupp('${esc(x.id)}', ${!x.taken})" aria-pressed="${x.taken}">
+          <button type="button" class="supp ${x.taken ? "done" : ""}" data-act="toggle-supp" data-id="${esc(x.id)}" data-next="${!x.taken}" aria-pressed="${x.taken}">
             <span class="box"></span>
             <span class="s-name"><b>${esc(x.name)}</b> <span class="muted small">${esc(x.dose)}</span>${linked}<br><span class="small muted">${esc(x.timing)}</span></span>
           </button>`;
         return `<div class="supp-row">${main}<span class="supp-actions">
-          <button type="button" class="linkbtn" onclick="editSupp('${esc(x.id)}')" aria-label="编辑 ${esc(x.name)}">改</button>
-          <button type="button" class="linkbtn" onclick="removeSupp('${esc(x.id)}','${esc(x.name)}')" aria-label="移除 ${esc(x.name)}">删</button>
+          <button type="button" class="linkbtn" data-act="edit-supp" data-id="${esc(x.id)}" aria-label="编辑 ${esc(x.name)}">改</button>
+          <button type="button" class="linkbtn" data-act="remove-supp" data-id="${esc(x.id)}" aria-label="移除 ${esc(x.name)}">删</button>
         </span></div>`;
       }).join("") : `<p class="small muted" style="margin:8px 0">还没有个人补给计划。按真实需要点下方添加，或从药箱导入。</p>`;
       renderCabinetImport();
@@ -861,7 +861,7 @@
       const candidates = cab.filter((m) => !haveMedIds.has(m.id) && !haveNames.has(m.name.trim().toLowerCase()));
       box.innerHTML = candidates.length
         ? `<span class="small muted" style="align-self:center">从药箱导入：</span>` + candidates.map((m) =>
-            `<button type="button" class="btn ghost" style="padding:4px 10px;min-height:28px;font-size:12px" onclick="importMedAsSupp('${esc(m.id)}')">+ ${esc(m.name)}</button>`
+            `<button type="button" class="btn ghost" style="padding:4px 10px;min-height:28px;font-size:12px" data-act="import-med" data-id="${esc(m.id)}">+ ${esc(m.name)}</button>`
           ).join("")
         : "";
     }
@@ -884,11 +884,25 @@
       const r = await dispatch("manage_supplement_plan", { action: "save", id, name: cur.name, dose: dose.trim() || "按标签", timing: timing.trim() || "每日" });
       if (r?.ok) toast(`已更新补给：${cur.name}`);
     }
-    async function removeSupp(id, name) {
+    async function removeSupp(id) {
+      const cur = (snap?.supplements || []).find((x) => x.id === id);
+      const name = cur?.name || id;
       if (!confirm(`从个人补给计划移除「${name}」？（历史记录保留）`)) return;
       const r = await dispatch("manage_supplement_plan", { action: "remove", id });
       if (r?.ok) toast(`已移除：${name}`);
     }
+    $("supp-list").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      const { act, id } = btn.dataset;
+      if (act === "toggle-supp") toggleSupp(id, btn.dataset.next === "true");
+      else if (act === "edit-supp") editSupp(id);
+      else if (act === "remove-supp") removeSupp(id);
+    });
+    $("supp-cabinet-import").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-act='import-med']");
+      if (btn) importMedAsSupp(btn.dataset.id);
+    });
     const delMeal = (mealId) => dispatch("delete_meal_item", { mealId });
     async function editMeal(mealId,expectedRevision,currentGrams) {
       const typed=prompt("修改食物估算份量（克），保留原记录和修改历史",String(currentGrams));
@@ -1068,9 +1082,9 @@
           return `<div class="pantry-alert-row">
             <span><span class="${cls}">${left}</span> · ${esc(i.name)}${qty}${est} <span class="muted">(${esc(i.storage||'')})</span></span>
             <span>
-              <button type="button" class="linkbtn" onclick="pantryEditDate('${esc(i.id)}')">改日期</button>
-              <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','use')">用完</button>
-              <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','discard')">扔掉</button>
+              <button type="button" class="linkbtn" data-pantry-act="date" data-id="${esc(i.id)}">改日期</button>
+              <button type="button" class="linkbtn" data-pantry-act="use" data-id="${esc(i.id)}">用完</button>
+              <button type="button" class="linkbtn" data-pantry-act="discard" data-id="${esc(i.id)}">扔掉</button>
             </span>
           </div>`;
         }).join('')}</div>${extra}`;
@@ -1086,11 +1100,11 @@
         const kept=i.storage?` <span class="muted tiny"${i.storageAssumed?' title="没说怎么放，按这类食物通常的放法估算"':''}>${esc(i.storage)}${i.storageAssumed?'?':''}</span>`:'';
         const who=i.lastChange?.by?`<span class="muted tiny" title="${clock(i.lastChange.at)}">${esc(i.lastChange.by)} 改的</span>`:'<span></span>';
         return `<div class="pantry-row"><div class="${cls}"><span>${esc(i.name)}${qty}${orig}${kept}</span><span title="到期 ${esc(i.expiresOn)}">${left}${est}</span></div><div>${who}<span>
-          <button type="button" class="linkbtn" onclick="pantryEditQty('${esc(i.id)}')" aria-label="改 ${esc(i.name)} 的数量">改量</button>
-          <button type="button" class="linkbtn" onclick="pantryEditDate('${esc(i.id)}')" aria-label="改 ${esc(i.name)} 的到期日">日期</button>
-          <button type="button" class="linkbtn" onclick="pantryCycleStorage('${esc(i.id)}')" aria-label="改 ${esc(i.name)} 的存放方式">放法</button>
-          <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','use')" aria-label="${esc(i.name)} 用完了">用完</button>
-          <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','discard')" aria-label="扔掉 ${esc(i.name)}">扔掉</button></span></div></div>`;
+          <button type="button" class="linkbtn" data-pantry-act="qty" data-id="${esc(i.id)}" aria-label="改 ${esc(i.name)} 的数量">改量</button>
+          <button type="button" class="linkbtn" data-pantry-act="date" data-id="${esc(i.id)}" aria-label="改 ${esc(i.name)} 的到期日">日期</button>
+          <button type="button" class="linkbtn" data-pantry-act="storage" data-id="${esc(i.id)}" aria-label="改 ${esc(i.name)} 的存放方式">放法</button>
+          <button type="button" class="linkbtn" data-pantry-act="use" data-id="${esc(i.id)}" aria-label="${esc(i.name)} 用完了">用完</button>
+          <button type="button" class="linkbtn" data-pantry-act="discard" data-id="${esc(i.id)}" aria-label="扔掉 ${esc(i.name)}">扔掉</button></span></div></div>`;
       };
       const groups=new Map();
       for(const i of p?.items||[]){const c=i.category||'其他'; if(!groups.has(c))groups.set(c,[]); groups.get(c).push(i);}
@@ -1128,17 +1142,36 @@
       const r=await kitchenOp('pantry',{action:'edit',itemId:id,expiresOn:raw.trim()});
       if(r?.ok)toast(`已改到期日：${it.name} → ${r.expiresOn}`);
     }
-    async function pantryCycleStorage(id){
+    async function pantryChangeStorage(id){
       const it=pantryById(id); if(!it)return;
-      const order=['冷藏','冷冻','常温'];
-      const next=order[(order.indexOf(it.storage)+1)%order.length];
+      stockBusy=true;
+      const raw=prompt(`「${it.name}」改放到哪里？（当前：${it.storage||'未设'}；填 冷藏 / 冷冻 / 常温，或 1/2/3）`, it.storage||'冷藏');
+      stockBusy=false;
+      if(raw===null||!raw.trim())return;
+      const map={'1':'冷藏','2':'冷冻','3':'常温','冷藏':'冷藏','冷冻':'冷冻','常温':'常温'};
+      const next=map[raw.trim()];
+      if(!next)return toast('请填 冷藏、冷冻 或 常温');
+      if(next===it.storage)return;
       const r=await kitchenOp('pantry',{action:'edit',itemId:id,storage:next});
       if(r?.ok)toast(`已改放法：${it.name} → ${r.storage}（到期 ${r.expiresOn}）`);
     }
-    async function pantryDone(id,name,how){
+    async function pantryDone(id,how){
+      const it=pantryById(id);
+      const name=it?.name||'该食材';
       const r=await kitchenOp('pantry',how==='use'?{action:'use',itemId:id,remaining:''}:{action:'discard',itemId:id});
       if(r?.ok)toast(how==='use'?`${name} 用完了`:`${name} 扔掉了`);
     }
+    function onPantryActionClick(e){
+      const btn=e.target.closest('button[data-pantry-act]');
+      if(!btn)return;
+      const {pantryAct,id}=btn.dataset;
+      if(pantryAct==='qty')pantryEditQty(id);
+      else if(pantryAct==='date')pantryEditDate(id);
+      else if(pantryAct==='storage')pantryChangeStorage(id);
+      else if(pantryAct==='use'||pantryAct==='discard')pantryDone(id,pantryAct);
+    }
+    $('pantry-alert-banner').addEventListener('click',onPantryActionClick);
+    $('stock-cards').addEventListener('click',onPantryActionClick);
     async function pantryAddForm(ev){
       ev.preventDefault();
       const f=ev.target, name=f.name.value.trim(); if(!name)return;

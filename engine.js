@@ -416,7 +416,7 @@ export const TOOL_DEFS = {
     description: "管理个人真实补给计划：新增/编辑一条（save）、停用删除一条（remove）、或整体替换为个人清单（replace）。新用户默认为空，不硬编码健身补剂。",
     shape: {
       action: z.enum(["save", "remove", "replace"]).default("save"),
-      id: z.string().trim().min(1).max(80).optional(),
+      id: z.string().trim().regex(/^[a-zA-Z0-9_-]{1,80}$/).optional(),
       name: z.string().trim().min(1).max(80).optional(),
       dose: z.string().trim().max(120).optional(),
       timing: z.string().trim().max(120).optional(),
@@ -424,7 +424,7 @@ export const TOOL_DEFS = {
       aliases: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
       medicationId: z.string().trim().max(80).nullable().optional(),
       items: z.array(z.object({
-        id: z.string().trim().min(1).max(80).optional(),
+        id: z.string().trim().regex(/^[a-zA-Z0-9_-]{1,80}$/).optional(),
         name: z.string().trim().min(1).max(80),
         dose: z.string().trim().max(120).default("按标签"),
         timing: z.string().trim().max(120).default("每日"),
@@ -2046,6 +2046,6 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
     importLabelFoods,
     foodExists: (id) => !!q("SELECT 1 FROM foods WHERE id=?").get(id),
     dataVersion: () => q("PRAGMA data_version").get().data_version,
-    close: () => db.close()
+    close: () => { try { db.exec("PRAGMA wal_checkpoint(TRUNCATE)"); } catch {} db.close(); }
   };
 }

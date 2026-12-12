@@ -51,7 +51,7 @@ export function createHousehold({configPath,dir,engineFactory,primaryEngine=null
   if(primary!==null&&!primaryEngine)throw Error('household primary requires the main engine');
   mkdirSync(dir,{recursive:true,mode:0o700});
   const database=new DatabaseSync(path.join(dir,'household-health.db'));
-  database.exec(`PRAGMA journal_mode=WAL;
+  database.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
     CREATE TABLE IF NOT EXISTS observations (
       id TEXT PRIMARY KEY, member_id TEXT NOT NULL, observed_at TEXT NOT NULL,
       date TEXT NOT NULL, kind TEXT NOT NULL, systolic REAL, diastolic REAL,
@@ -194,5 +194,5 @@ export function createHousehold({configPath,dir,engineFactory,primaryEngine=null
     return {ok:true,memberId,signal,lastMentioned:day};
   };
   return {members,primary,assistantName,member,memberTool,syncSupplementFromDose,logObservation,observations,context,acknowledge,stock,kitchen,timeline,shareLabelFoods,
-    close(){for(const [id,e] of engines)if(id!==primary)e.close();database.close();}};
+    close(){for(const [id,e] of engines)if(id!==primary)e.close();try{database.exec('PRAGMA wal_checkpoint(TRUNCATE)');}catch{}database.close();}};
 }
