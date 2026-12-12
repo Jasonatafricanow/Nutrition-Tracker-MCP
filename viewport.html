@@ -1037,13 +1037,16 @@
       const row=i=>{
         const cls=i.daysLeft<0?'exp':i.daysLeft<=2?'soon':'';
         const left=i.daysLeft<0?`过期 ${-i.daysLeft} 天`:i.daysLeft===0?'今天到期':`还剩 ${i.daysLeft} 天`;
+        const est=i.expiryBasis==='common'?' <span class="muted tiny" title="按常见保质期估算，点「日期」可改成包装实际到期日">估</span>':'';
         const q=i.quantity||'';
         const qty=q?` <span class="${/待确认/.test(q)?'soon':'muted'}">${esc(q)}</span>`:'';
         const orig=i.originalQuantity?` <span class="muted tiny">原 ${esc(i.originalQuantity)}</span>`:'';
         const kept=i.storage?` <span class="muted tiny"${i.storageAssumed?' title="没说怎么放，按这类食物通常的放法估算"':''}>${esc(i.storage)}${i.storageAssumed?'?':''}</span>`:'';
         const who=i.lastChange?.by?`<span class="muted tiny" title="${clock(i.lastChange.at)}">${esc(i.lastChange.by)} 改的</span>`:'<span></span>';
-        return `<div class="pantry-row"><div class="${cls}"><span>${esc(i.name)}${qty}${orig}${kept}</span><span>${left}</span></div><div>${who}<span>
-          <button type="button" class="linkbtn" onclick="pantryEditQty('${esc(i.id)}')" aria-label="改 ${esc(i.name)} 的数量">改</button>
+        return `<div class="pantry-row"><div class="${cls}"><span>${esc(i.name)}${qty}${orig}${kept}</span><span title="到期 ${esc(i.expiresOn)}">${left}${est}</span></div><div>${who}<span>
+          <button type="button" class="linkbtn" onclick="pantryEditQty('${esc(i.id)}')" aria-label="改 ${esc(i.name)} 的数量">改量</button>
+          <button type="button" class="linkbtn" onclick="pantryEditDate('${esc(i.id)}')" aria-label="改 ${esc(i.name)} 的到期日">日期</button>
+          <button type="button" class="linkbtn" onclick="pantryCycleStorage('${esc(i.id)}')" aria-label="改 ${esc(i.name)} 的存放方式">放法</button>
           <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','use')" aria-label="${esc(i.name)} 用完了">用完</button>
           <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','discard')" aria-label="扔掉 ${esc(i.name)}">扔掉</button></span></div></div>`;
       };
@@ -1073,6 +1076,22 @@
       if(raw===null)return;
       const r=await kitchenOp('pantry',{action:'edit',itemId:id,quantity:raw.trim()});
       if(r?.ok)toast(`已改：${it.name} ${raw.trim()}`);
+    }
+    async function pantryEditDate(id){
+      const it=pantryById(id); if(!it)return;
+      stockBusy=true;
+      const raw=prompt(`「${it.name}」包装/实际到期日（YYYY-MM-DD）：`,it.expiresOn||'');
+      stockBusy=false;
+      if(raw===null||!raw.trim())return;
+      const r=await kitchenOp('pantry',{action:'edit',itemId:id,expiresOn:raw.trim()});
+      if(r?.ok)toast(`已改到期日：${it.name} → ${r.expiresOn}`);
+    }
+    async function pantryCycleStorage(id){
+      const it=pantryById(id); if(!it)return;
+      const order=['冷藏','冷冻','常温'];
+      const next=order[(order.indexOf(it.storage)+1)%order.length];
+      const r=await kitchenOp('pantry',{action:'edit',itemId:id,storage:next});
+      if(r?.ok)toast(`已改放法：${it.name} → ${r.storage}（到期 ${r.expiresOn}）`);
     }
     async function pantryDone(id,name,how){
       const r=await kitchenOp('pantry',how==='use'?{action:'use',itemId:id,remaining:''}:{action:'discard',itemId:id});

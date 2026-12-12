@@ -121,3 +121,75 @@ test('medicine: alias and name matching is case-insensitive (D3 matches d3, 维�
   assert.equal(dose.medication, '维生素D3软胶囊');
   assert.throws(() => s.medSave({ name: '维生素D3测试', aliases: ['D3'] }), /已经是药箱里/);
 });
+
+test('fridge: packaged goods, flavors, dairy, eggs, dry staples and frozen items get sensible shelf life and category', () => {
+  const s = stock();
+  const cases = [
+    // [name, storage, expectedCategory, expectedStorage, minDays, maxDays]
+    ['奇多日式牛排味玉米棒', '常温', '零食', '常温', 90, 200],
+    ['快乐猴手撕传统猪肉脯', '常温', '零食', '常温', 90, 200],
+    ['快乐猴牛排味苦荞片', '常温', '零食', '常温', 90, 200],
+    ['祯香肥牛味大豆素肉', '常温', '零食', '常温', 90, 200],
+    ['欣和葱伴侣6月香豆瓣酱', '常温', '调料', '常温', 150, 365],
+    ['乐事意大利香浓红烩味薯片', '常温', '零食', '常温', 90, 200],
+    ['香葱苏打饼干', undefined, '零食', '常温', 90, 200],
+    ['小象冻干香蕉片黑巧克力', undefined, '零食', '常温', 150, 365],
+    ['小象深层饮用天然水', undefined, '饮料', '常温', 150, 365],
+    ['NB椰汁', undefined, '饮料', '常温', 150, 365],
+    ['快乐猴甄选东北长粒香米', '常温', '主食', '常温', 150, 365],
+    ['快乐猴柳州螺蛳粉', '常温', '主食', '常温', 150, 365],
+    ['象大厨香菇牛肉韩式拉面', undefined, '主食', '常温', 150, 365],
+    ['认养一头牛零乳糖牛奶', undefined, '蛋奶豆制品', '常温', 90, 180],
+    ['小象5.0蛋白高钙低脂牛奶', '冷藏', '蛋奶豆制品', '冷藏', 7, 14],
+    ['简爱莓莓优格风味发酵乳', '冷藏', '蛋奶豆制品', '冷藏', 10, 21],
+    ['鲜鸡蛋', undefined, '蛋奶豆制品', '冷藏', 18, 30],
+    ['巧克力脆皮冰淇淋', undefined, '零食', '冷冻', 120, 365],
+    ['水饺（口味待核）', undefined, '主食', '冷冻', 60, 180],
+    ['原味醇肉火山石烤肠', undefined, '肉禽水产', '冷冻', 60, 180],
+    ['蟹黄风味松松小贝蛋糕', undefined, '零食', '常温', 3, 7],
+    ['红豆山药饼面包', undefined, '主食', '常温', 4, 7],
+    ['快乐猴双色开花馒头（紫薯味+南瓜味）', undefined, '主食', '冷藏', 5, 10],
+    ['象大厨低GI益生元红枣粗粮馒头', undefined, '主食', '冷藏', 5, 10],
+    ['象大厨流心黑芝麻包', undefined, '主食', '冷藏', 5, 10],
+    ['象大厨猪肉笋丁纸皮烧麦', undefined, '主食', '冷藏', 5, 10],
+    ['象大厨黑猪肉重庆豌杂小面', '冷藏', '主食', '冷藏', 10, 20],
+    ['鸡蛋小油条', undefined, '主食', '冷藏', 5, 10],
+    ['小象烘焙鸡蛋火腿松松三明治', undefined, '主食', '冷藏', 2, 4],
+    ['煌上煌非遗技艺手撕酱鸭（香辣味）', undefined, '熟食', '冷藏', 5, 10],
+    ['象大厨口口脆乳黄瓜', '冷藏', '熟食', '冷藏', 20, 45],
+    ['东北酸菜', '冷藏', '蔬菜', '冷藏', 20, 45],
+    ['周黑鸭趣享卤鸭掌', undefined, '熟食', '冷藏', 5, 10],
+    ['蒜苔', undefined, '蔬菜', '冷藏', 4, 7],
+    ['洋葱', undefined, '蔬菜', '常温', 18, 30],
+    ['小米椒', '冷藏', '蔬菜', '冷藏', 5, 10],
+    ['香猕猴桃', undefined, '水果', '冷藏', 7, 14],
+    ['蜜薯', '常温', '蔬菜', '常温', 18, 30],
+    ['国产鲜牛腩', '冷藏', '肉禽水产', '冷藏', 2, 4],
+  ];
+  const added = s.pantryAdd({ items: cases.map(([name, storage]) => ({ name, ...(storage ? { storage } : {}) })) }).added;
+  const list = s.pantry().items;
+  for (const [name, , expCat, expStor, minD, maxD] of cases) {
+    const item = list.find(i => i.name === name);
+    assert.ok(item, `missing ${name}`);
+    assert.equal(item.category, expCat, `${name} category: got ${item.category}, expected ${expCat}`);
+    assert.equal(item.storage, expStor, `${name} storage: got ${item.storage}, expected ${expStor}`);
+    assert.ok(item.daysLeft >= minD && item.daysLeft <= maxD, `${name} daysLeft=${item.daysLeft} not in [${minD}, ${maxD}]`);
+  }
+  assert.equal(added.length, cases.length);
+});
+
+test('fridge: pantryReestimate fixes common-basis bad dates without touching stated dates', () => {
+  const db = new DatabaseSync(':memory:');
+  const s = createHomeStock({ database: db, now: at(T0) });
+  // Simulate legacy broken rows in DB: rice expiring in 3 days (common) and stated milk
+  s.pantryAdd({ items: [{ name: '快乐猴甄选东北长粒香米', storage: '常温' }, { name: '鲜奶', expiresOn: '2026-11-24' }] });
+  db.prepare("UPDATE pantry_items SET expires_date='2026-11-23' WHERE name='快乐猴甄选东北长粒香米'").run();
+  const preview = s.pantryReestimate({ dryRun: true });
+  assert.equal(preview.updatedCount, 1);
+  assert.equal(preview.changes[0].name, '快乐猴甄选东北长粒香米');
+  assert.equal(s.pantry().items.find(i => i.name === '快乐猴甄选东北长粒香米').expiresOn, '2026-11-23', 'dryRun writes nothing');
+  const applied = s.pantryReestimate({ dryRun: false, by: 'migration' });
+  assert.equal(applied.updatedCount, 1);
+  assert.equal(s.pantry().items.find(i => i.name === '快乐猴甄选东北长粒香米').expiresOn, '2027-05-19');
+  assert.equal(s.pantry().items.find(i => i.name === '鲜奶').expiresOn, '2026-11-24', 'stated date untouched');
+});
