@@ -23,6 +23,8 @@ npm start    # dashboard at http://127.0.0.1:3456; hosts run `node server.js` ov
 
 **Default interface: 2 MCP tools, 3 read intents, 6 write intents (the core pack).** The default `MCP_TOOL_SURFACE=everyday` is a *product contract*, not a generic access gateway to every underlying engine feature. Household features (meal plans, food library, fridge/menus, medicine cabinet, workouts) are opt-in packs: `NUTRITION_EVERYDAY_PACKS=kitchen,meds` (or `all`). A pack that is off is not in the tool list, not in the workflow prompt and not callable; its data and the dashboard are untouched. See [everyday packs](docs/EVERYDAY_AGENT_SURFACE_ZH.md#功能包回收2026-12-06).
 
+One-page architecture map (module dependencies, interface contracts, pitfalls already hit): [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Everyday Agent contract
 
 | Tool | Intent | User task |
