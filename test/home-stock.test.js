@@ -193,3 +193,35 @@ test('fridge: pantryReestimate fixes common-basis bad dates without touching sta
   assert.equal(s.pantry().items.find(i => i.name === '快乐猴甄选东北长粒香米').expiresOn, '2027-05-19');
   assert.equal(s.pantry().items.find(i => i.name === '鲜奶').expiresOn, '2026-11-24', 'stated date untouched');
 });
+
+test('fridge: pantryAlerts categorizes expired, today, and soon items and stays quiet when fresh', () => {
+  const db = new DatabaseSync(':memory:');
+  const s = createHomeStock({ database: db, now: at(T0) });
+  // Empty fridge -> 0 alerts, empty summary
+  const empty = s.pantryAlerts();
+  assert.equal(empty.totalAlerts, 0);
+  assert.equal(empty.summary, '');
+
+  s.pantryAdd({ items: [
+    { name: '鲜牛肉', expiresOn: '2026-11-18' }, // -2d expired
+    { name: '剩菜', expiresOn: '2026-11-20' },   // 0d today
+    { name: '菠菜', expiresOn: '2026-11-22' },   // +2d soon
+    { name: '香米', expiresOn: '2027-05-19' },   // far away
+  ] });
+  const a = s.pantryAlerts({ soonDays: 2 });
+  assert.equal(a.expiredCount, 1);
+  assert.equal(a.expiringTodayCount, 1);
+  assert.equal(a.expiringSoonCount, 1);
+  assert.equal(a.totalAlerts, 3);
+  assert.equal(a.expired[0].name, '鲜牛肉');
+  assert.equal(a.expired[0].daysLeft, -2);
+  assert.equal(a.expiringToday[0].name, '剩菜');
+  assert.equal(a.expiringSoon[0].name, '菠菜');
+  assert.match(a.summary, /1 件已过期/);
+  assert.match(a.summary, /1 件今天到期/);
+  assert.match(a.summary, /1 件 2 天内到期/);
+
+  const tight = s.pantryAlerts({ soonDays: 0 });
+  assert.equal(tight.expiringSoonCount, 0);
+  assert.equal(tight.totalAlerts, 2);
+});

@@ -336,6 +336,38 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
       note: '数量是记录时的说法，粗略即可（originalQuantity=当初说的量）；没记的东西是不知道，不是没有。expiryBasis: stated=包装/你说的, estimate=按估计, common=按常见保质期（按冷藏/冷冻/常温算，storageAssumed=没说怎么放、按这类食物通常的放法）；到期只是排先后，不是能不能吃的判断' };
   }
 
+  // Structured expiry alerts for the dashboard banner, household summary and proactive notifiers.
+  function pantryAlerts({ soonDays = 2 } = {}) {
+    const days = Number.isInteger(soonDays) && soonDays >= 0 && soonDays <= 14 ? soonDays : 2;
+    const p = pantry();
+    const toEntry = i => ({
+      id: i.id, name: i.name, quantity: i.quantity, storage: i.storage,
+      storageAssumed: !!i.storageAssumed, category: i.category,
+      addedOn: i.addedOn, expiresOn: i.expiresOn, expiryBasis: i.expiryBasis, daysLeft: i.daysLeft
+    });
+    const expired = p.items.filter(i => i.daysLeft < 0).map(toEntry);
+    const expiringToday = p.items.filter(i => i.daysLeft === 0).map(toEntry);
+    const expiringSoon = p.items.filter(i => i.daysLeft > 0 && i.daysLeft <= days).map(toEntry);
+    const totalAlerts = expired.length + expiringToday.length + expiringSoon.length;
+    const parts = [];
+    if (expired.length) parts.push(`${expired.length} 件已过期（${expired.slice(0, 4).map(x => `${x.name} 过期${-x.daysLeft}天`).join('、')}${expired.length > 4 ? '等' : ''}）`);
+    if (expiringToday.length) parts.push(`${expiringToday.length} 件今天到期（${expiringToday.slice(0, 4).map(x => x.name).join('、')}${expiringToday.length > 4 ? '等' : ''}）`);
+    if (expiringSoon.length) parts.push(`${expiringSoon.length} 件 ${days} 天内到期（${expiringSoon.slice(0, 4).map(x => `${x.name} 剩${x.daysLeft}天`).join('、')}${expiringSoon.length > 4 ? '等' : ''}）`);
+    return {
+      ok: true,
+      date: p.date,
+      soonDays: days,
+      expiredCount: expired.length,
+      expiringTodayCount: expiringToday.length,
+      expiringSoonCount: expiringSoon.length,
+      totalAlerts,
+      expired,
+      expiringToday,
+      expiringSoon,
+      summary: parts.length ? `冰箱提醒：${parts.join('；')}` : ''
+    };
+  }
+
   // Recalculate guessed (expiry_basis = 'common') expiry dates using the current shelf-life rules.
   // Never overwrites user-stated package dates ('stated') or explicit estimates ('estimate').
   function pantryReestimate({ onlyCommon = true, dryRun = false, by = 'system' } = {}) {
@@ -668,6 +700,6 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
   // Doses said before their box was registered (under an alias the box now has) find it on start.
   relinkDoses();
 
-  return { pantryAdd, pantryUse, useRow, itemRow, pantryDiscard, pantryEdit, pantryReestimate, pantry, recentlyGone, medSave, logDose, fixDose, meds, logSymptom, linkDose, unlinkDose,
+  return { pantryAdd, pantryUse, useRow, itemRow, pantryDiscard, pantryEdit, pantryReestimate, pantryAlerts, pantry, recentlyGone, medSave, logDose, fixDose, meds, logSymptom, linkDose, unlinkDose,
     timeline, logWorkout, workouts };
 }

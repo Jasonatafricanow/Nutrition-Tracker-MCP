@@ -231,6 +231,10 @@ app.get("/api/household", (req,res)=> {
     }
     // Read-only household stock for the dashboard: fridge, medicine cabinet, workouts.
     if(req.query.view==='pantry')return res.json(household.stock.pantry());
+    if(req.query.view==='pantry_alerts'){
+      const soon=req.query.soonDays==null?2:Number(req.query.soonDays);
+      return res.json(household.stock.pantryAlerts({soonDays:Number.isInteger(soon)?soon:2}));
+    }
     if(req.query.view==='meds')return res.json(household.stock.meds());
     if(req.query.view==='workouts')return res.json(household.stock.workouts({days:7}));
     // The kitchen (open menus, the cookbook) and each member's symptom/dose timeline.
@@ -240,6 +244,13 @@ app.get("/api/household", (req,res)=> {
     if(req.query.view==='timeline')return res.json(household.timeline({days:7}));
     res.json(household.context());
   } catch(e){res.status(400).json({error:e.message});}
+});
+
+app.get("/api/pantry-alerts", (req, res) => {
+  if (!household) return res.status(404).json({ ok: false, error: "Household mode disabled" });
+  if (!sameOrigin(req)) return res.status(403).json({ ok: false, error: "Origin denied" });
+  const soon = req.query.soonDays == null ? 2 : Number(req.query.soonDays);
+  res.json(household.stock.pantryAlerts({ soonDays: Number.isInteger(soon) ? soon : 2 }));
 });
 
 app.get("/api/stream", (req, res) => {

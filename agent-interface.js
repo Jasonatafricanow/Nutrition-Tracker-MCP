@@ -32,6 +32,14 @@ export function createAgentInterface({engine,household=null,usda=null,openFoodFa
    return (name,args)=>engine.execute(name,args,'MCP_COMPACT');
  };
  const projectHousehold=(raw,focus='daily')=>({ok:true,scope:raw.scope,
+   ...(['daily','food','all'].includes(focus)&&raw.pantryAlerts?.totalAlerts>0?{pantryAlerts:{
+     expiredCount:raw.pantryAlerts.expiredCount,
+     expiringTodayCount:raw.pantryAlerts.expiringTodayCount,
+     expiringSoonCount:raw.pantryAlerts.expiringSoonCount,
+     expired:raw.pantryAlerts.expired.slice(0,8).map(x=>({name:x.name,daysOverdue:-x.daysLeft,storage:x.storage,expiryBasis:x.expiryBasis})),
+     expiringSoon:[...raw.pantryAlerts.expiringToday,...raw.pantryAlerts.expiringSoon].slice(0,8).map(x=>({name:x.name,daysLeft:x.daysLeft,storage:x.storage,expiryBasis:x.expiryBasis})),
+     summary:raw.pantryAlerts.summary
+   }}:{}),
    members:raw.members.map(m=>{
      const base={memberId:m.memberId,name:m.name,mode:m.mode,asOf:m.asOf};
      if(['daily','food','all'].includes(focus)&&m.nutrition){

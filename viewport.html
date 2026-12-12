@@ -243,6 +243,15 @@
     .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-left: 3px solid var(--accent); font-size: 14px; max-width: calc(100vw - 32px); z-index: 10; }
 
     .household-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:12px; }
+    .pantry-alert { margin:0 0 14px; padding:12px 14px; border:1px solid var(--rule); border-left:3px solid var(--lv-high); border-radius:6px; background:var(--paper-2); font-size:12px; }
+    .pantry-alert.has-expired { border-left-color:var(--accent); }
+    .pantry-alert-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
+    .pantry-alert-head b { font-size:13px; }
+    .pantry-alert-list { display:flex; flex-direction:column; gap:4px; }
+    .pantry-alert-row { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; padding-top:4px; border-top:1px dotted var(--rule); }
+    .pantry-alert-row .exp { color:var(--accent); font-weight:500; }
+    .pantry-alert-row .soon { color:var(--lv-high); font-weight:500; }
+    .pantry-alert-row .linkbtn { padding:1px 0; min-height:22px; font-size:12px; margin-left:6px; }
     .household-card { border:1px solid var(--rule); border-radius:8px; padding:14px 16px; background:var(--paper); }
     .household-card h3 { margin:0 0 10px; font-size:15px; }
     .household-card .mini { display:flex; flex-wrap:wrap; gap:7px 12px; font-size:12px; line-height:1.7; }
@@ -300,6 +309,7 @@
     <!-- 家庭概览：只读，不替代各人的 Agent 交互 -->
     <section id="household-panel" class="reveal hidden" style="margin:20px 0 28px">
       <div class="sec-head"><h2>家庭概览</h2><span class="aside">数据来自家庭 NAS · 冰箱和菜谱可在这里改</span></div>
+      <div id="pantry-alert-banner" class="pantry-alert hidden"></div>
       <div id="household-cards" class="household-cards"></div>
       <div id="stock-cards" class="household-cards stock-cards"></div>
     </section>
@@ -1033,6 +1043,38 @@
       const k=el.dataset.cat; el.open?pantryFolded.delete(k):pantryFolded.add(k);
       localStorage.setItem('pantryFolded',JSON.stringify([...pantryFolded]));
     }
+    function renderPantryAlertBanner(p){
+      const el=$('pantry-alert-banner');
+      if(!el)return;
+      const items=(p?.items||[]).filter(i=>i.daysLeft<=2);
+      if(!items.length){ el.classList.add('hidden'); el.innerHTML=''; return; }
+      const expired=items.filter(i=>i.daysLeft<0);
+      const today=items.filter(i=>i.daysLeft===0);
+      const soon=items.filter(i=>i.daysLeft>0&&i.daysLeft<=2);
+      const parts=[];
+      if(expired.length)parts.push(`${expired.length} 件已过期`);
+      if(today.length)parts.push(`${today.length} 件今天到期`);
+      if(soon.length)parts.push(`${soon.length} 件 2 天内到期`);
+      const shown=items.slice(0,6);
+      const extra=items.length>shown.length?`<div class="muted" style="margin-top:6px">还有 ${items.length-shown.length} 件快到期，见下方「冰箱」</div>`:'';
+      el.classList.toggle('has-expired', expired.length>0);
+      el.classList.remove('hidden');
+      el.innerHTML=`<div class="pantry-alert-head"><b>冰箱保质期提醒：${esc(parts.join(' · '))}</b><span class="muted">带「估」为默认估算，点「日期」可改包装到期日</span></div>
+        <div class="pantry-alert-list">${shown.map(i=>{
+          const cls=i.daysLeft<0?'exp':'soon';
+          const left=i.daysLeft<0?`过期 ${-i.daysLeft} 天`:i.daysLeft===0?'今天到期':`剩 ${i.daysLeft} 天`;
+          const est=i.expiryBasis==='common'?' <span class="muted">估</span>':'';
+          const qty=i.quantity?` <span class="muted">${esc(i.quantity)}</span>`:'';
+          return `<div class="pantry-alert-row">
+            <span><span class="${cls}">${left}</span> · ${esc(i.name)}${qty}${est} <span class="muted">(${esc(i.storage||'')})</span></span>
+            <span>
+              <button type="button" class="linkbtn" onclick="pantryEditDate('${esc(i.id)}')">改日期</button>
+              <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','use')">用完</button>
+              <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','discard')">扔掉</button>
+            </span>
+          </div>`;
+        }).join('')}</div>${extra}`;
+    }
     function pantryCard(p){
       const row=i=>{
         const cls=i.daysLeft<0?'exp':i.daysLeft<=2?'soon':'';
@@ -1189,6 +1231,7 @@
       if(stockBusy||[...box.querySelectorAll('input')].some(i=>i.value)||box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
       lastPantry=p;
       lastMeds=m;
+      renderPantryAlertBanner(p);
       renderCabinetImport();
       const names=Object.fromEntries((lastMembers||[]).map(x=>[x.memberId,x.name]));
       const open=new Set([...box.querySelectorAll('details[open]>summary')].map(s=>s.textContent));

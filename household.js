@@ -135,7 +135,10 @@ export function createHousehold({configPath,dir,engineFactory,primaryEngine=null
   function context({days=14,memberId}={}){
     if(memberId)member(memberId);
     if(!Number.isInteger(days)||days<3||days>30)throw Error('days must be 3..30');
-    return {ok:true,scope:'household_nas',assistantName,members:members.filter(m=>!memberId||m.id===memberId).map(m=>{
+    const pantryAlerts=stock.pantryAlerts();
+    return {ok:true,scope:'household_nas',assistantName,
+      ...(pantryAlerts.totalAlerts>0?{pantryAlerts}:{}),
+      members:members.filter(m=>!memberId||m.id===memberId).map(m=>{
       const snapshot=memberEngine(m.id).buildSnapshot();
       const rows=snapshot.history.filter(x=>x.date>=shiftDay(snapshot.date,-days+1)).toSorted((a,b)=>a.date.localeCompare(b.date));
       const today=snapshot.today;const obs=observations(m.id,days);
