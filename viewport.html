@@ -252,12 +252,15 @@
     .stock-list .sub { margin-top:8px; padding-top:6px; border-top:1px solid var(--rule); }
     .stock-list .tiny { font-size:11px; }
     .stock-list .linkbtn { padding:2px 0; min-height:24px; font-size:12px; margin-left:6px; }
-    .stock-list > div.pantry-row { display:block; padding:2px 0 4px; border-bottom:1px dotted var(--rule); }
+    .stock-list > div.pantry-row, .stock-list .pantry-group > div.pantry-row { display:block; padding:2px 0 4px; border-bottom:1px dotted var(--rule); }
+    .pantry-group { margin:2px 0 8px; }
+    .pantry-group > summary { cursor:pointer; padding:4px 0; border-bottom:1px solid var(--rule); list-style-position:inside; }
+    .pantry-group > summary b { font-weight:600; }
     .stock-list .pantry-row > div { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
     .stock-list .pantry-row > div:first-child > span:last-child { white-space:nowrap; }
     @media (min-width:700px) { .household-card.wide { grid-column:span 2; } }
     .pantry-add { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-    .pantry-add input { flex:1 1 90px; min-width:0; font:inherit; padding:6px 8px; border:1px solid var(--rule); border-radius:4px; background:var(--paper); color:var(--ink); }
+    .pantry-add input, .pantry-add select { flex:1 1 90px; min-width:0; font:inherit; padding:6px 8px; border:1px solid var(--rule); border-radius:4px; background:var(--paper); color:var(--ink); }
     .pantry-add .btn { padding:6px 12px; min-height:32px; font-size:12px; }
     .stock-list details summary { cursor:pointer; }
     .stock-list details.recipe { border-bottom:1px solid var(--rule); padding:4px 0; }
@@ -915,22 +918,41 @@
       if(body?.ok)await refreshStock(lastMembers);
       return body;
     }
+    // Fridge grouped by kind (server sends item.category from the name); a folded group stays folded across refreshes.
+    const PANTRY_ORDER=['肉禽水产','蔬菜','水果','蛋奶豆制品','主食','熟食','饮料','零食','调料','其他'];
+    const pantryFolded=new Set(JSON.parse(localStorage.getItem('pantryFolded')||'[]'));
+    function pantryFold(el){
+      const k=el.dataset.cat; el.open?pantryFolded.delete(k):pantryFolded.add(k);
+      localStorage.setItem('pantryFolded',JSON.stringify([...pantryFolded]));
+    }
     function pantryCard(p){
-      const rows=(p?.items||[]).map(i=>{
+      const row=i=>{
         const cls=i.daysLeft<0?'exp':i.daysLeft<=2?'soon':'';
         const left=i.daysLeft<0?`过期 ${-i.daysLeft} 天`:i.daysLeft===0?'今天到期':`还剩 ${i.daysLeft} 天`;
         const q=i.quantity||'';
         const qty=q?` <span class="${/待确认/.test(q)?'soon':'muted'}">${esc(q)}</span>`:'';
+        const orig=i.originalQuantity?` <span class="muted tiny">原 ${esc(i.originalQuantity)}</span>`:'';
+        const kept=i.storage?` <span class="muted tiny"${i.storageAssumed?' title="没说怎么放，按这类食物通常的放法估算"':''}>${esc(i.storage)}${i.storageAssumed?'?':''}</span>`:'';
         const who=i.lastChange?.by?`<span class="muted tiny" title="${clock(i.lastChange.at)}">${esc(i.lastChange.by)} 改的</span>`:'<span></span>';
-        return `<div class="pantry-row"><div class="${cls}"><span>${esc(i.name)}${qty}</span><span>${left}</span></div><div>${who}<span>
+        return `<div class="pantry-row"><div class="${cls}"><span>${esc(i.name)}${qty}${orig}${kept}</span><span>${left}</span></div><div>${who}<span>
           <button type="button" class="linkbtn" onclick="pantryEditQty('${esc(i.id)}')" aria-label="改 ${esc(i.name)} 的数量">改</button>
           <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','use')" aria-label="${esc(i.name)} 用完了">用完</button>
           <button type="button" class="linkbtn" onclick="pantryDone('${esc(i.id)}','${esc(i.name)}','discard')" aria-label="扔掉 ${esc(i.name)}">扔掉</button></span></div></div>`;
+      };
+      const groups=new Map();
+      for(const i of p?.items||[]){const c=i.category||'其他'; if(!groups.has(c))groups.set(c,[]); groups.get(c).push(i);}
+      const rank=c=>{const n=PANTRY_ORDER.indexOf(c); return n<0?99:n;};
+      const rows=[...groups.entries()].sort((a,b)=>rank(a[0])-rank(b[0])).map(([c,list])=>{
+        const bad=list.filter(i=>i.daysLeft<0).length, soon=list.filter(i=>i.daysLeft>=0&&i.daysLeft<=2).length;
+        const flags=(bad?` <span class="exp tiny">${bad} 件过期</span>`:'')+(soon?` <span class="soon tiny">${soon} 件快到期</span>`:'');
+        return `<details class="pantry-group" data-cat="${esc(c)}"${pantryFolded.has(c)?'':' open'} ontoggle="pantryFold(this)">
+          <summary><b>${esc(c)}</b> <span class="muted tiny">${list.length} 件</span>${flags}</summary>${list.map(row).join('')}</details>`;
       });
       const form=`<form class="pantry-add" onsubmit="pantryAddForm(event)">
         <input name="name" placeholder="买了什么" required maxlength="60" aria-label="名称">
         <input name="quantity" placeholder="多少，如 500g" maxlength="60" aria-label="数量">
         <input name="days" type="number" min="0" max="3650" placeholder="能放几天" aria-label="能放几天（不填按常见）">
+        <select name="storage" aria-label="怎么放（不选按这类食物通常的放法）"><option value="">怎么放</option><option>冷藏</option><option>冷冻</option><option>常温</option></select>
         <button class="btn ghost" type="submit">放进冰箱</button></form>`;
       return card('冰箱',(rows.join('')||none)+`<div class="sub">${form}</div>`).replace('class="household-card"','class="household-card wide"');
     }
@@ -951,7 +973,7 @@
     async function pantryAddForm(ev){
       ev.preventDefault();
       const f=ev.target, name=f.name.value.trim(); if(!name)return;
-      const item={name,quantity:f.quantity.value.trim(),...(f.days.value!==''?{shelfLifeDays:Number(f.days.value)}:{})};
+      const item={name,quantity:f.quantity.value.trim(),...(f.days.value!==''?{shelfLifeDays:Number(f.days.value)}:{}),...(f.storage.value?{storage:f.storage.value}:{})};
       const r=await kitchenOp('pantry',{action:'add',items:[item]});
       if(r?.ok){f.reset();toast(`已放进冰箱：${name}`);await refreshStock();}
     }

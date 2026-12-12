@@ -13,16 +13,67 @@
  */
 import { randomUUID } from 'node:crypto';
 
-// Common fridge shelf life in days, used only when the agent gives none. First match wins.
-export const SHELF_LIFE = [
-  [/冷冻|速冻|冻/, 90], [/鱼|虾|蟹|贝|海鲜|蛤/, 2], [/肉末|绞肉|肉馅/, 1], [/鸡|鸭|猪|牛|羊|肉|排骨|肝/, 3],
-  [/豆腐|豆皮|豆芽/, 3], [/菠菜|生菜|油麦|空心菜|小白菜|青菜|韭菜|香菜|葱|叶/, 3], [/蘑菇|菇|菌/, 4],
-  [/黄瓜|西葫芦|茄子|豆角|四季豆|青椒|辣椒|西兰花|花菜/, 5], [/番茄|西红柿/, 7], [/牛奶|鲜奶|酸奶/, 7],
-  [/蛋/, 21], [/土豆|洋葱|胡萝卜|萝卜|红薯|南瓜|姜|蒜|山药|芋/, 14], [/苹果|橙|柚|梨/, 14],
-  [/草莓|葡萄|樱桃|香蕉|桃|芒果|莓/, 4], [/面包|馒头|包子|饺子皮/, 3], [/剩菜|熟食|卤/, 2],
+// Different words for the same food (青瓜 is 黄瓜). The first word of a group is the one the others become,
+// so "用了青瓜" finds the 黄瓜 in the fridge and the shelf-life rules below need only one spelling.
+export const FOOD_SYNONYMS = [
+  ['黄瓜', '青瓜'], ['番茄', '西红柿'], ['土豆', '马铃薯', '洋芋'], ['西兰花', '青花菜'], ['花菜', '菜花', '花椰菜'],
+  ['香菜', '芫荽'], ['红薯', '地瓜', '番薯'], ['玉米', '苞米', '包谷'], ['胡萝卜', '红萝卜'], ['青菜', '上海青', '小油菜'],
 ];
+const SYNONYM_OF = new Map(FOOD_SYNONYMS.flatMap(([main, ...rest]) => rest.map(word => [word, main])));
+const SYNONYM_RE = new RegExp([...SYNONYM_OF.keys()].sort((a, b) => b.length - a.length).join('|'), 'g');
+export const foodKey = name => String(name ?? '').trim().replace(SYNONYM_RE, w => SYNONYM_OF.get(w));
+// Same food for matching an ingredient to the fridge: equal after synonyms, or one name inside the other (鸡胸肉 / 鸡胸).
+export const sameFood = (a, b) => { const x = foodKey(a), y = foodKey(b); return !!x && !!y && (x === y || x.includes(y) || y.includes(x)); };
+
+// How the food is kept. Not said = the usual way for that food (rule `home`), shown as assumed.
+export const STORAGE = { fridge: '冷藏', freezer: '冷冻', room: '常温' };
+const STORAGE_WORDS = { 冷藏: 'fridge', 冷冻: 'freezer', 常温: 'room' };
+// Common shelf life in days per way of keeping, used only when the agent gives none: a rough guess to put things
+// in order of use, not a food-safety verdict. First match wins (on the name after synonyms).
+export const SHELF_LIFE = [
+  { re: /冷冻|速冻|冻/, fridge: 2, room: 0, freezer: 90, home: 'freezer' },
+  { re: /鱼|虾|蟹|贝|海鲜|蛤/, fridge: 2, room: 0, freezer: 60, home: 'fridge' },
+  { re: /肉末|绞肉|肉馅/, fridge: 1, room: 0, freezer: 90, home: 'fridge' },
+  { re: /鸡|鸭|猪|牛|羊|肉|排骨|肝/, fridge: 3, room: 0, freezer: 90, home: 'fridge' },
+  { re: /豆腐|豆皮|豆芽/, fridge: 3, room: 0, freezer: 30, home: 'fridge' },
+  { re: /菠菜|生菜|油麦|空心菜|小白菜|青菜|韭菜|香菜|葱|叶/, fridge: 3, room: 1, freezer: 30, home: 'fridge' },
+  { re: /蘑菇|菇|菌/, fridge: 4, room: 1, freezer: 30, home: 'fridge' },
+  { re: /黄瓜|西葫芦|茄子|豆角|四季豆|青椒|辣椒|西兰花|花菜/, fridge: 5, room: 3, freezer: 30, home: 'fridge' },
+  { re: /番茄/, fridge: 7, room: 4, freezer: 30, home: 'fridge' },
+  { re: /牛奶|鲜奶|酸奶/, fridge: 7, room: 0, freezer: 30, home: 'fridge' },
+  { re: /蛋/, fridge: 21, room: 10, freezer: 30, home: 'fridge' },
+  { re: /胡萝卜|萝卜/, fridge: 21, room: 7, freezer: 60, home: 'fridge' },
+  { re: /土豆|洋葱|红薯|南瓜|姜|蒜|山药|芋/, fridge: 21, room: 21, freezer: 60, home: 'room' },
+  { re: /苹果|橙|柚|梨/, fridge: 14, room: 7, freezer: 30, home: 'fridge' },
+  { re: /香蕉/, fridge: 5, room: 5, freezer: 30, home: 'room' },
+  { re: /草莓|葡萄|樱桃|桃|芒果|莓/, fridge: 4, room: 2, freezer: 30, home: 'fridge' },
+  { re: /面包|吐司|馒头|包子|饺子皮/, fridge: 5, room: 3, freezer: 30, home: 'room' },
+  { re: /剩菜|熟食|卤|米饭/, fridge: 2, room: 0, freezer: 30, home: 'fridge' },
+];
+const OTHER_FOOD = { fridge: 7, room: 3, freezer: 60, home: 'fridge' };
+
+// What kind of food, from its name, to group the fridge list. First match wins, so the order settles the
+// tricky names: 蛋糕 is a snack not an egg, 鸡蛋小油条 a staple, 鸡毛菜 a vegetable, 李子柒螺蛳粉 a staple.
+export const FOOD_CATEGORIES = [
+  ['调料', /酱油|生抽|老抽|蚝油|醋|料酒|味精|鸡精|调料|香料|花椒|八角|桂皮|豆瓣酱|辣椒酱|番茄酱|芝麻酱|淀粉|白糖|冰糖|红糖|蜂蜜|食盐|^盐$/],
+  ['饮料', /啤酒|红酒|白酒|葡萄酒|黄酒|清酒|精酿|饮用水|天然水|矿泉水|纯净水|苏打水|气泡水|椰子水|椰汁|果汁|汽水|可乐|雪碧|饮料|咖啡|茶饮|奶茶|豆浆/],
+  ['零食', /蛋糕|泡芙|饼干|锅巴|辣条|薯片|巧克力|冰淇淋|雪糕|糖葫芦|糖果|果冻|坚果|瓜子|海苔|零食|小贝|蛋挞|布丁|薯条/],
+  ['熟食', /剩菜|熟食|卤味|卤肉|凉拌|双档|大杂烩|乳黄瓜|香干|米饭|盒饭|便当|炒饭/],
+  ['主食', /小面|面条|挂面|拉面|乌冬|意面|方便面|螺蛳粉|米粉|米线|河粉|粉丝|饺|馄饨|抄手|包子|芝麻包|馒头|花卷|油条|三明治|吐司|面包|大米|小米|年糕|汤圆|燕麦|麦片/],
+  ['蛋奶豆制品', /牛奶|鲜奶|牛乳|酸奶|发酵乳|优格|乳酪|奶酪|黄油|鸡蛋|鸭蛋|鹌鹑蛋|鲜蛋|皮蛋|咸蛋|^蛋$|豆腐|豆皮|豆干|腐竹|百叶/],
+  ['水果', /莓|葡萄|提子|苹果|梨|桃|李|杏|枣|橙|橘|桔|柑|柚|柠檬|香蕉|芒果|猕猴桃|奇异果|西瓜|哈密瓜|甜瓜|菠萝|凤梨|榴莲|荔枝|龙眼|樱桃|车厘子|石榴|柿|水果/],
+  ['蔬菜', /菜|葱|姜|蒜|椒|瓜|茄|豆角|四季豆|豌豆|毛豆|番茄|萝卜|土豆|薯|芋|山药|南瓜|洋葱|菇|菌|木耳|笋|藕|芹|苋|蒿|西兰花|豆芽|韭|玉米/],
+  ['肉禽水产', /鸡|鸭|鹅|猪|牛|羊|肉|排骨|肝|肠|火腿|培根|腩|翅|鱼|虾|蟹|贝|海鲜|蛤|鱿|蚝|海参/],
+];
+export const foodCategory = name => (FOOD_CATEGORIES.find(([, re]) => re.test(foodKey(name))) ?? ['其他'])[0];
 const DAY = 86400000;
-const shelfLife = name => (SHELF_LIFE.find(([re]) => re.test(name)) ?? [null, 7])[1];
+const shelfRule = name => SHELF_LIFE.find(r => r.re.test(foodKey(name))) ?? OTHER_FOOD;
+const storageOf = v => {
+  if (v == null || v === '') return null;
+  const s = STORAGE_WORDS[v] ?? v;
+  if (!Object.hasOwn(STORAGE, s)) throw Error('storage must be 冷藏/冷冻/常温 (fridge/freezer/room)');
+  return s;
+};
 
 export function createHomeStock({ database, now = () => new Date(), timeZone = 'Asia/Shanghai', foodName = null }) {
   database.exec(`
@@ -66,6 +117,8 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
   addColumn('pantry_items', 'food_id', 'TEXT');
   addColumn('pantry_items', 'added_by', 'TEXT'); // which client (agent, bot, the page) wrote it; not a member
   addColumn('pantry_events', 'by', 'TEXT');
+  addColumn('pantry_items', 'storage', 'TEXT'); // fridge | freezer | room; NULL = not said (the food's usual way is assumed)
+  addColumn('pantry_items', 'original_quantity', 'TEXT'); // the amount as first said; quantity is what is left now
   for (const c of ['ingredient', 'strength', 'form', 'expires_on', 'rule_source']) addColumn('medications', c, 'TEXT');
   for (const c of ['match', 'voided_at', 'void_reason', 'said_as']) addColumn('doses', c, 'TEXT');
   // Every hand correction of a dose (what it was, what it became, the user's words), so nothing is rewritten silently.
@@ -112,6 +165,8 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
       const added = items.map(raw => {
         const name = text(raw?.name, 60);
         if (!name) throw Error('each item needs a name');
+        const storage = storageOf(raw.storage);
+        const rule = shelfRule(name);
         let expires, basis;
         if (raw.expiresOn) {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(raw.expiresOn)) throw Error('expiresOn must be YYYY-MM-DD');
@@ -120,67 +175,93 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
           const d = Number(raw.shelfLifeDays);
           if (!Number.isFinite(d) || d < 0 || d > 3650) throw Error('shelfLifeDays must be 0–3650');
           expires = plusDays(day, Math.round(d)); basis = 'estimate';
-        } else { expires = plusDays(day, shelfLife(name)); basis = 'common'; }
+        } else { expires = plusDays(day, rule[storage ?? rule.home]); basis = 'common'; }
         const id = 'p_' + randomUUID();
         const foodId = checkFoodId(raw.foodId);
-        q('INSERT INTO pantry_items(id,name,quantity,note,added_date,expires_date,expiry_basis,source,status,updated_at,food_id,added_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
-          .run(id, name, text(raw.quantity, 60), text(raw.note, 200) || null, day, expires, basis, source, 'in', now().toISOString(), foodId, text(by, 40) || null);
-        event(id, 'add', null, text(raw.quantity, 60), source, by);
-        return { id, name, quantity: text(raw.quantity, 60), expiresOn: expires, expiryBasis: basis, ...(foodId ? { foodId } : {}) };
+        const qty = text(raw.quantity, 60);
+        q('INSERT INTO pantry_items(id,name,quantity,note,added_date,expires_date,expiry_basis,source,status,updated_at,food_id,added_by,storage,original_quantity) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+          .run(id, name, qty, text(raw.note, 200) || null, day, expires, basis, source, 'in', now().toISOString(), foodId, text(by, 40) || null, storage, qty || null);
+        event(id, 'add', null, qty, source, by);
+        return { id, name, quantity: qty, expiresOn: expires, expiryBasis: basis, storage: STORAGE[storage ?? rule.home],
+          ...(storage ? {} : { storageAssumed: true }), ...(foodId ? { foodId } : {}) };
       });
       return { ok: true, added };
     });
   }
-  // Find an item in stock by id or by name (the soonest to expire among same-named ones).
+  // Find an item in stock by id or by name (synonyms count: 青瓜 finds 黄瓜). Several entries of the same food
+  // (bought on different days) are batches: by name, the one that goes off first is taken, and `batch` says so.
   function findItem({ itemId, name }) {
     if (itemId) {
       const row = q("SELECT * FROM pantry_items WHERE id=? AND status='in'").get(itemId);
       if (!row) throw Error('冰箱里没有这一条（可能已用完）');
-      return row;
+      return { row, batch: null };
     }
     const n = text(name, 60);
     if (!n) throw Error('itemId or name required');
-    const rows = q("SELECT * FROM pantry_items WHERE status='in' AND (name=? OR name LIKE ?) ORDER BY expires_date, added_date").all(n, `%${n}%`);
+    const rows = q("SELECT * FROM pantry_items WHERE status='in' ORDER BY expires_date, added_date, rowid").all().filter(r => sameFood(r.name, n));
     if (!rows.length) throw Error(`冰箱里没有「${n}」`);
-    const exact = rows.filter(r => r.name === n);
+    const exact = rows.filter(r => foodKey(r.name) === foodKey(n));
     const pick = exact.length ? exact : rows;
-    if (new Set(pick.map(r => r.name)).size > 1) throw Error(`「${n}」对上好几样：${[...new Set(pick.map(r => r.name))].join('、')}，说清是哪个`);
-    return pick[0];
+    const kinds = [...new Set(pick.map(r => foodKey(r.name)))];
+    if (kinds.length > 1) throw Error(`「${n}」对上好几样：${[...new Set(pick.map(r => r.name))].join('、')}，说清是哪个`);
+    const row = pick[0];
+    const batch = pick.length > 1 ? { picked: 'soonest', of: pick.length,
+      note: `冰箱里有 ${pick.length} 批${row.name}，默认动了最先到期的那批（${row.added_date} 放进去、${row.expires_date} 到期）；不是这批就用 itemId 指明` } : null;
+    return { row, batch };
   }
   // Cooking took some out: `remaining` is what is left, in the owner's words; empty/0/用完 = all used.
   function pantryUse({ itemId, name, remaining, note, requestId, by } = {}) {
-    return once(requestId, () => useRow(findItem({ itemId, name }), remaining, note, by));
+    return once(requestId, () => {
+      const { row, batch } = findItem({ itemId, name });
+      return { ...useRow(row, remaining, note, by, batch), ...(batch ? { batch } : {}) };
+    });
   }
   // The write itself, without a transaction of its own: the kitchen calls it inside "we cooked this".
-  function useRow(row, remaining, note, by) {
+  // `batch` (from findItem or the kitchen) is noted on the event when the batch was the default pick, not a named one.
+  function useRow(row, remaining, note, by, batch = null) {
     const left = text(remaining, 60);
     const finished = left === '' || /^(0|零|没了|用完|吃完|空)/.test(left);
     q("UPDATE pantry_items SET quantity=?, status=?, updated_at=? WHERE id=?")
       .run(finished ? row.quantity : left, finished ? 'used' : 'in', now().toISOString(), row.id);
-    event(row.id, finished ? 'used_up' : 'use', row.quantity, finished ? null : left, text(note, 200) || null, by);
+    event(row.id, finished ? 'used_up' : 'use', row.quantity, finished ? null : left,
+      [text(note, 200), batch ? `默认最先到期的一批（共 ${batch.of} 批）` : ''].filter(Boolean).join('；') || null, by);
     return { ok: true, id: row.id, name: row.name, before: row.quantity, remaining: finished ? null : left, usedUp: finished };
   }
   const itemRow = itemId => q("SELECT * FROM pantry_items WHERE id=? AND status='in'").get(itemId ?? '');
   function pantryDiscard({ itemId, name, note, requestId, by } = {}) {
     return once(requestId, () => {
-      const row = findItem({ itemId, name });
+      const { row, batch } = findItem({ itemId, name });
       q("UPDATE pantry_items SET status='discarded', updated_at=? WHERE id=?").run(now().toISOString(), row.id);
-      event(row.id, 'discard', row.quantity, null, text(note, 200) || null, by);
-      return { ok: true, id: row.id, name: row.name, discarded: true };
+      event(row.id, 'discard', row.quantity, null, [text(note, 200), batch ? `默认最先到期的一批（共 ${batch.of} 批）` : ''].filter(Boolean).join('；') || null, by);
+      return { ok: true, id: row.id, name: row.name, discarded: true, ...(batch ? { batch } : {}) };
     });
   }
-  // Correct an entry: quantity, name or expiry (e.g. "the milk says 11-28").
-  function pantryEdit({ itemId, name, newName, quantity, expiresOn, foodId, requestId, by } = {}) {
+  // Correct an entry: quantity, name, expiry (e.g. "the milk says 11-28") or how it is kept. The amount first
+  // said stays on the entry as originalQuantity. Moving it (冷藏→冷冻, thawed back) re-estimates a guessed expiry
+  // from today; an expiry read off the package stays.
+  function pantryEdit({ itemId, name, newName, quantity, expiresOn, foodId, storage, requestId, by } = {}) {
     return once(requestId, () => {
-      const row = findItem({ itemId, name });
+      const { row, batch } = findItem({ itemId, name });
       if (expiresOn != null && !/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)) throw Error('expiresOn must be YYYY-MM-DD');
+      const rule = shelfRule(row.name);
+      const was = row.storage ?? rule.home;
+      const keep = storage === undefined ? row.storage : storageOf(storage);
+      const moved = storage !== undefined && keep != null && keep !== was;
       const next = { name: text(newName, 60) || row.name, quantity: quantity != null ? text(quantity, 60) : row.quantity,
         expires: expiresOn ?? row.expires_date, basis: expiresOn ? 'stated' : row.expiry_basis };
+      if (moved && !expiresOn && row.expiry_basis !== 'stated') {
+        // Into the freezer: frozen from today. Out of it, or somewhere shorter-lived: never later than it already was.
+        const fresh = plusDays(today(), rule[keep]);
+        next.expires = keep === 'freezer' ? fresh : (fresh < row.expires_date || was === 'freezer' ? fresh : row.expires_date);
+        next.basis = 'common';
+      }
       const food = foodId === undefined ? row.food_id : checkFoodId(foodId);
-      q('UPDATE pantry_items SET name=?, quantity=?, expires_date=?, expiry_basis=?, food_id=?, updated_at=? WHERE id=?')
-        .run(next.name, next.quantity, next.expires, next.basis, food, now().toISOString(), row.id);
-      event(row.id, 'edit', row.quantity, next.quantity, null, by);
-      return { ok: true, id: row.id, name: next.name, quantity: next.quantity, expiresOn: next.expires };
+      q('UPDATE pantry_items SET name=?, quantity=?, expires_date=?, expiry_basis=?, food_id=?, storage=?, original_quantity=COALESCE(original_quantity, ?), updated_at=? WHERE id=?')
+        .run(next.name, next.quantity, next.expires, next.basis, food, keep, row.quantity || null, now().toISOString(), row.id);
+      const notes = [moved ? `储存：${STORAGE[was]}→${STORAGE[keep]}` : '', batch ? `默认最先到期的一批（共 ${batch.of} 批）` : ''].filter(Boolean);
+      event(row.id, 'edit', row.quantity, next.quantity, notes.join('；') || null, by);
+      return { ok: true, id: row.id, name: next.name, quantity: next.quantity, expiresOn: next.expires, storage: STORAGE[keep ?? rule.home],
+        ...(batch ? { batch } : {}) };
     });
   }
   function pantry({ includeGone = false } = {}) {
@@ -188,7 +269,10 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
     const rows = q(`SELECT p.*, (SELECT e.by FROM pantry_events e WHERE e.item_id=p.id ORDER BY e.at DESC LIMIT 1) AS last_by,
       (SELECT e.at FROM pantry_events e WHERE e.item_id=p.id ORDER BY e.at DESC LIMIT 1) AS last_at
       FROM pantry_items p WHERE ${includeGone ? '1' : "status='in'"} ORDER BY expires_date, name`).all();
-    const items = rows.map(r => ({ id: r.id, name: r.name, quantity: r.quantity, addedOn: r.added_date, expiresOn: r.expires_date,
+    const items = rows.map(r => ({ id: r.id, name: r.name, quantity: r.quantity,
+      originalQuantity: r.original_quantity && r.original_quantity !== r.quantity ? r.original_quantity : undefined,
+      storage: STORAGE[r.storage ?? shelfRule(r.name).home], storageAssumed: r.storage ? undefined : true,
+      category: foodCategory(r.name), addedOn: r.added_date, expiresOn: r.expires_date,
       expiryBasis: r.expiry_basis, daysLeft: daysBetween(t, r.expires_date), status: r.status, note: r.note ?? undefined,
       foodId: r.food_id ?? undefined, addedBy: r.added_by ?? undefined, lastChange: r.last_at ? { at: r.last_at, by: r.last_by ?? undefined } : undefined }));
     const inStock = items.filter(i => i.status === 'in');
@@ -196,7 +280,7 @@ export function createHomeStock({ database, now = () => new Date(), timeZone = '
       expired: inStock.filter(i => i.daysLeft < 0).map(i => i.name),
       expiringSoon: inStock.filter(i => i.daysLeft >= 0 && i.daysLeft <= 2).map(i => i.name),
       items: includeGone ? items : inStock,
-      note: '数量是记录时的说法，粗略即可；没记的东西是不知道，不是没有。expiryBasis: stated=包装/你说的, estimate=按估计, common=按常见保质期' };
+      note: '数量是记录时的说法，粗略即可（originalQuantity=当初说的量）；没记的东西是不知道，不是没有。expiryBasis: stated=包装/你说的, estimate=按估计, common=按常见保质期（按冷藏/冷冻/常温算，storageAssumed=没说怎么放、按这类食物通常的放法）；到期只是排先后，不是能不能吃的判断' };
   }
 
   // Items that were in the fridge lately but are gone now (used up / thrown away) and not bought again.

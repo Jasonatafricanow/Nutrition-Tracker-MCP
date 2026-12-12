@@ -24,6 +24,25 @@ test('fridge: a receipt goes in with rough amounts and an expiry; cooking takes 
   assert.equal(s.pantry({ includeGone: true }).items.length, 3);
 });
 
+test('fridge: how it is kept sets the guess, synonyms find the food, the first amount stays, the batch taken is said', () => {
+  const s = stock();
+  const r = s.pantryAdd({ items: [{ name: '五花肉', quantity: '600g', storage: '冷冻' }, { name: '土豆', quantity: '3个' }] });
+  assert.deepEqual(r.added.map(x => [x.expiresOn, x.storage, !!x.storageAssumed]),
+    [['2027-02-18', '冷冻', false], ['2026-12-11', '常温', true]]);       // frozen 90 days; potatoes kept at room temperature by default
+  assert.throws(() => s.pantryAdd({ items: [{ name: '鱼', storage: '地窖' }] }), /storage/);
+  // Taken out to thaw: the frozen 90 days no longer hold, it is fridge meat from today.
+  const thawed = s.pantryEdit({ name: '五花肉', storage: '冷藏' });
+  assert.deepEqual([thawed.expiresOn, thawed.storage], ['2026-11-23', '冷藏']);
+  // 青瓜 is 黄瓜; the amount first said stays after a correction.
+  s.pantryAdd({ date: '2026-11-18', items: [{ name: '黄瓜', quantity: '600g' }] });
+  s.pantryAdd({ items: [{ name: '青瓜', quantity: '2根' }] });
+  const used = s.pantryUse({ name: '青瓜', remaining: '300g' });
+  assert.equal(used.before, '600g');                                     // the older batch, which goes off first
+  assert.match(used.batch.note, /2 批.*最先到期/);
+  assert.equal(s.pantry().items.find(i => i.quantity === '300g').originalQuantity, '600g');
+  assert.equal(s.pantryUse({ itemId: used.id, remaining: '100g' }).batch, undefined); // named by id: no default pick
+});
+
 test('fridge: an ambiguous name asks which one instead of guessing', () => {
   const s = stock();
   s.pantryAdd({ items: [{ name: '牛肉片' }, { name: '牛肉丸' }] });

@@ -113,6 +113,19 @@ export function createEverydayInterface(compact) {
       const map = {add:'pantry_add', use:'pantry_use', discard:'pantry_discard', edit:'pantry_edit'};
       const {action, ...rest} = args;
       if (!Object.hasOwn(map, action)) throw new Error('pantry action must be add, use, discard or edit');
+      // use/discard of several things at once ("牛腩、手包干和香芹都用完了"): items:[{itemId|name, remaining?}],
+      // one write each, so one that is not in the fridge does not hold back the others.
+      if ((action === 'use' || action === 'discard') && Array.isArray(rest.items) && !rest.itemId && !rest.name) {
+        const {items, requestId, ...common} = rest;
+        if (!items.length || items.length > 30) throw new Error('items must list 1–30 things');
+        const results = items.map((it, i) => {
+          try {
+            return compact.execute({memberId,operation:map[action],includeContext:false,
+              args:{...common, ...it, ...(requestId ? {requestId:`${requestId}-${i + 1}`} : {})}});
+          } catch (error) { return {ok:false, name:it?.name, itemId:it?.itemId, error:error.message}; }
+        });
+        return {ok: results.some(r => r?.ok !== false), results};
+      }
       return compact.execute({memberId,operation:map[action],args:rest,includeContext:false});
     }
     if (operation === 'med') {

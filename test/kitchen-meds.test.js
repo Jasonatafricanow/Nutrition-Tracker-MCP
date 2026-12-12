@@ -259,3 +259,18 @@ test('普通 vs 缓释 with the same ingredient, unknown amount, other members a
   assert.equal((await f.api.query({view:'meds',memberId:'gao'})).recent.length,0);
  }finally{f.close();}
 });
+
+test('fridge: several used up in one call; a cooked dish needs no ingredient list',async()=>{
+ const f=fixture();
+ try{
+  f.x('owner','pantry',{action:'add',items:[{name:'牛腩',quantity:'500g'},{name:'香芹',quantity:'1把'},{name:'可乐',quantity:'2瓶'}],requestId:'a-1'});
+  const p=await f.api.query({view:'pantry'});
+  assert.deepEqual(Object.fromEntries(p.items.map(i=>[i.name,i.category])),{牛腩:'肉禽水产',香芹:'蔬菜',可乐:'饮料'});
+  const id=p.items.find(i=>i.name==='牛腩').id;
+  const r=f.x('owner','pantry',{action:'use',items:[{itemId:id,name:'牛腩'},{name:'香芹'},{name:'没有的东西'}],requestId:'u-1'});
+  assert.deepEqual(r.results.map(x=>x.ok!==false),[true,true,false]);
+  assert.deepEqual((await f.api.query({view:'pantry'})).items.map(i=>i.name),['可乐']);
+  const c=f.x('owner','menu',{action:'cooked',deduct:false,requestId:'c-9',dishes:[{name:'冬瓜鸡汤',kind:'汤',ingredients:[]}]});
+  assert.equal(c.status,'cooked');
+ }finally{f.close();}
+});

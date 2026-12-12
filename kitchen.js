@@ -17,6 +17,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { subtract } from './amounts.js';
+import { foodKey, sameFood } from './home-stock.js';
 
 const KINDS = ['荤', '素', '汤', '主食', '凉菜', '小食'];
 const DISH_KINDS = new Set(['荤', '素', '凉菜']); // what "四菜" counts
@@ -102,8 +103,14 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
     if (!Number.isInteger(n) || n < 0 || n > max) throw Error(`${field} must be 0–${max} minutes`);
     return n;
   };
-  function cleanDish(raw, id) {
+  // light: a dish only reported as cooked (no menu): ingredients and the cooking guide may be left out.
+  function cleanDish(raw, id, { light = false } = {}) {
     if (!raw || typeof raw !== 'object') throw Error('each dish must be an object');
+    // Agents pass the cookbook id they just read as recipeId; with nothing else to go on, it means fromRecipe.
+    if (!raw.fromRecipe && /^kr_/.test(raw.recipeId ?? '') && !(Array.isArray(raw.ingredients) && raw.ingredients.length)) {
+      const { recipeId, ingredients, ...rest } = raw;
+      raw = { ...rest, fromRecipe: recipeId };
+    }
     if (raw.fromRecipe) {
       // A saved household dish, whole; anything given next to it (say a different amount) overrides that field.
       const r = q('SELECT * FROM kitchen_recipes WHERE id=? AND removed_at IS NULL').get(text(raw.fromRecipe, 80));
@@ -114,8 +121,9 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
     const name = text(raw.name, 40);
     if (!name) throw Error('each dish needs a name');
     if (!KINDS.includes(raw.kind)) throw Error(`「${name}」kind must be one of ${KINDS.join('/')}`);
-    if (!Array.isArray(raw.ingredients) || !raw.ingredients.length || raw.ingredients.length > 20) throw Error(`「${name}」needs 1–20 ingredients`);
-    const ingredients = raw.ingredients.map(i => {
+    const given = Array.isArray(raw.ingredients) ? raw.ingredients : light && raw.ingredients == null ? [] : null;
+    if (!given || (!light && !given.length) || given.length > 20) throw Error(`「${name}」needs 1–20 ingredients`);
+    const ingredients = given.map(i => {
       const n = text(i?.name, 30);
       if (!n) throw Error(`「${name}」has an ingredient without a name`);
       return { name: n, ...(i.amount ? { amount: text(i.amount, 30) } : {}), ...(i.foodId ? { foodId: text(i.foodId, 80) } : {}),
@@ -126,7 +134,7 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
     const guide = {};
     for (const k of ['heat', 'seasoning', 'doneness']) {
       const v = text(raw[k], 200);
-      if (!v && ['荤', '素', '汤'].includes(raw.kind)) throw Error(`「${name}」needs ${k} (火候 / 调味先后 / 熟度判断)`);
+      if (!v && !light && ['荤', '素', '汤'].includes(raw.kind)) throw Error(`「${name}」needs ${k} (火候 / 调味先后 / 熟度判断)`);
       if (v) guide[k] = v;
     }
     const steps = Array.isArray(raw.steps) ? raw.steps.slice(0, 12).map(s => text(s, 160)).filter(Boolean) : [];
@@ -138,8 +146,10 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
 
   // ---------- what the menu needs and when to start what ----------
   const hhmm = m => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0')}:${String(((m % 60) + 60) % 60).padStart(2, '0')}`;
-  const match = (inStock, i) => inStock.filter(p => (i.foodId && p.foodId === i.foodId) || p.name.includes(i.name) || i.name.includes(p.name))
-    .sort((a, b) => a.daysLeft - b.daysLeft)[0];
+  // Same food = the same food-library id, or the same name after synonyms (青瓜 = 黄瓜), or one name inside the other.
+  const matches = (inStock, i) => inStock.filter(p => (i.foodId && p.foodId === i.foodId) || sameFood(p.name, i.name))
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+  const match = (inStock, i) => matches(inStock, i)[0];
   function shopping(dishes) {
     const inStock = stock.pantry().items;
     const gone = stock.recentlyGone(30);
@@ -147,7 +157,7 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
     for (const d of dishes) for (const i of d.ingredients) {
       const hit = match(inStock, i);
       const status = hit && !i.buy ? 'have'
-        : i.buy || gone.some(g => (i.foodId && g.foodId === i.foodId) || g.name === i.name) ? 'buy' : 'check';
+        : i.buy || gone.some(g => (i.foodId && g.foodId === i.foodId) || foodKey(g.name) === foodKey(i.name)) ? 'buy' : 'check';
       const key = status + '|' + (hit?.id ?? i.name);
       const line = lines.get(key) ?? { status, name: hit && status === 'have' ? hit.name : i.name, for: [],
         ...(status === 'have' ? { quantity: hit.quantity, daysLeft: hit.daysLeft, itemId: hit.id } : {}),
@@ -294,7 +304,7 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
       } else {
         if (!Array.isArray(dishes) || !dishes.length || dishes.length > 10) throw Error('cooked needs menuId, or dishes (1–10) that were cooked');
         const id = 'menu_' + randomUUID(), t = now().toISOString();
-        const clean = dishes.map((d, i) => cleanDish(d, `d${i + 1}`));
+        const clean = dishes.map((d, i) => cleanDish(d, `d${i + 1}`, { light: true }));
         q('INSERT INTO menus(id,date,slot,serve_at,diners,want_json,burners,dishes_json,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
           .run(id, day, '', '18:30', '', '{}', 2, JSON.stringify(clean), 'draft', t, t);
         row = getMenu(id);
@@ -308,17 +318,21 @@ export function createKitchen({ database, stock, now = () => new Date(), timeZon
         const inStock = stock.pantry().items;
         for (const d of marked.filter(x => x.cooked)) for (const i of d.ingredients) {
           if (i.buy) continue; // bought for this dish; it was never in the fridge record
-          const hit = match(inStock, i);
-          const live = hit && stock.itemRow(hit.id);
+          // Several batches of this food: the one that goes off first is taken, and the result says so.
+          const live = matches(inStock, i).map(p => stock.itemRow(p.id)).find(Boolean);
           if (!live) continue; // not recorded, or already used up by an earlier dish
+          const left = matches(inStock, i).filter(p => stock.itemRow(p.id)).length;
+          const batch = left > 1 ? { picked: 'soonest', of: left } : null;
           const res = i.amount ? subtract(live.quantity, i.amount) : null;
           if (res) {
-            const out = stock.useRow(live, res.left ? res.text : '', `做${d.name}用了 ${i.amount}`, by);
-            (out.usedUp ? pantry.usedUp : pantry.deducted).push({ name: live.name, dish: d.name, used: i.amount, before: live.quantity, left: out.remaining ?? undefined });
+            const out = stock.useRow(live, res.left ? res.text : '', `做${d.name}用了 ${i.amount}`, by, batch);
+            (out.usedUp ? pantry.usedUp : pantry.deducted).push({ name: live.name, dish: d.name, used: i.amount, before: live.quantity, left: out.remaining ?? undefined,
+              ...(batch ? { batch: `共 ${batch.of} 批，扣的是最先到期的那批` } : {}) });
           } else if (!STAPLE.test(i.name)) {
             const base = live.quantity.replace(/（[^（]*待确认）$/, '');
-            stock.useRow(live, `${base}（做${d.name}用过，剩多少待确认）`.slice(0, 60), `做${d.name}用了 ${i.amount || '一些'}`, by);
-            pantry.toCheck.push({ name: live.name, dish: d.name, used: i.amount || undefined, before: base });
+            stock.useRow(live, `${base}（做${d.name}用过，剩多少待确认）`.slice(0, 60), `做${d.name}用了 ${i.amount || '一些'}`, by, batch);
+            pantry.toCheck.push({ name: live.name, dish: d.name, used: i.amount || undefined, before: base,
+              ...(batch ? { batch: `共 ${batch.of} 批，标的是最先到期的那批` } : {}) });
           }
         }
       }
