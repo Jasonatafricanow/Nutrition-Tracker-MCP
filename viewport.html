@@ -150,7 +150,7 @@
     tr.today td { background: linear-gradient(var(--paper-2), var(--paper-2)); }
     .scroll-x { overflow-x: auto; }
     .tag { font-family: var(--serif); font-weight: 500; }
-    .lv-high { color: var(--lv-high); } .lv-medium { color: var(--lv-med); } .lv-low { color: var(--lv-low); }
+    .lv-high { color: var(--lv-high); } .lv-medium { color: var(--lv-med); } .lv-low { color: var(--lv-low); } .lv-standard { color: var(--ink-2); }
     .alert { color: var(--accent); }
     .linkbtn { border: 0; background: none; color: var(--ink-2); cursor: pointer; padding: 6px 0; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); }
     .linkbtn:hover { color: var(--accent); text-decoration-color: currentColor; }
@@ -314,11 +314,12 @@
         <dl class="kv" id="kv"></dl>
         <p class="advice" id="advice"></p>
         <div class="focus" id="focus"></div>
-        <div class="seg advanced-only" role="group" aria-label="切换今日档位">
+        <div id="carb-seg" class="seg advanced-only" role="group" aria-label="切换今日档位">
           <button data-level="high" onclick="setLevel('high')">高碳</button>
           <button data-level="medium" onclick="setLevel('medium')">中碳</button>
           <button data-level="low" onclick="setLevel('low')">低碳</button>
         </div>
+        <div id="carb-optin-hint" class="small muted hidden" style="margin-top:8px">碳水循环与训练分化默认关闭，以下方「参考算法与建议」按需开启。</div>
       </div>
     </section>
 
@@ -357,16 +358,29 @@
       </div>
     </section>
 
-    <!-- 本周 -->
+    <!-- 本周 / 可选算法与建议 -->
     <section class="reveal advanced-only" style="--i:6">
-      <div class="sec-head"><h2><i>v.</i>本周计划与体重预测</h2><span class="aside">点击某天切换周模板档位</span></div>
-      <div class="week" id="week"></div>
-      <div class="chart">
-        <div id="chart"></div>
-        <div class="legend">
-          <span><i class="dash"></i>情景体重（非临床预测）</span>
-          <span><i></i>情景能量收支轨迹</span>
-          <span id="chart-end"></span>
+      <div class="sec-head">
+        <h2 id="week-title"><i>v.</i>碳水循环与训练建议（可选算法）</h2>
+        <span class="aside" id="week-aside"></span>
+      </div>
+      <div id="week-active">
+        <div class="week" id="week"></div>
+        <div class="chart">
+          <div id="chart"></div>
+          <div class="legend">
+            <span><i class="dash"></i>情景体重（非临床预测）</span>
+            <span><i></i>情景能量收支轨迹</span>
+            <span id="chart-end"></span>
+          </div>
+        </div>
+      </div>
+      <div id="week-advisory" class="hidden">
+        <p class="small muted" id="advisory-note" style="margin:0 0 12px"></p>
+        <div id="advisory-levels" class="kv" style="margin:12px 0"></div>
+        <div class="presets" id="advisory-actions">
+          <button type="button" class="btn ghost" onclick="applyTrainingTemplate('hypertrophy_4day')">启用四分化碳水循环（2高/2中/3低）</button>
+          <button type="button" class="btn ghost" onclick="applyTrainingTemplate('balanced_3day')">启用三练轻度碳水循环（1高/2中/4低）</button>
         </div>
       </div>
     </section>
@@ -470,7 +484,7 @@
   <div id="toast" class="toast hidden" role="status"></div>
 
   <script>
-    const LV = { high: "高碳日", medium: "中碳日", low: "低碳日" };
+    const LV = { standard: "日常均衡", high: "高碳日", medium: "中碳日", low: "低碳日" };
     // First impression is a capable professional workspace. Simplification is a voluntary
     // reversible display preference, NOT a downgrade of recorded health data or engine.
     let everydayView=false;
@@ -486,8 +500,8 @@
       try {localStorage.setItem('nutrition.viewMode',everydayView?'everyday':'professional');}catch{}
     }
     applyViewMode();
-    const LV_SHORT = { high: "高", medium: "中", low: "低" };
-    const NEXT = { low: "medium", medium: "high", high: "low" };
+    const LV_SHORT = { standard: "均", high: "高", medium: "中", low: "低" };
+    const NEXT = { standard: "medium", low: "medium", medium: "high", high: "low" };
     const STATE = { OPTIMAL: ["状态良好", "ok"], CAUTION: ["轻度疲劳", "caution"], OVERRIDE_REST: ["熔断 · 强制恢复", "alert"] };
     let snap = null, connected = false;
 
@@ -568,7 +582,9 @@
       const zh = d.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" });
       const en = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
       $("dateline").innerHTML = `${esc(zh)}<em>${esc(en)}</em>`;
-      $("level-word").innerHTML = `<span class="lv-${t.carb_level}">${LV[t.carb_level]}</span><small>${t.is_training_day ? "训练日" : "休息日"}</small>`;
+      $("level-word").innerHTML = s.carbCyclingEnabled
+        ? `<span class="lv-${t.carb_level}">${LV[t.carb_level] || t.label}</span><small>${t.is_training_day ? "训练日" : "休息日"}</small>`
+        : `<span class="lv-standard">日常均衡</span><small>基准目标</small>`;
       $("m-tdee").textContent = fmt(p.adaptive_tdee);
       const off = p.adaptive_tdee - p.formula_tdee;
       $("m-tdee-diff").textContent = off ? `（公式 ${fmt(p.formula_tdee)}，${sign(off)}）` : "";
@@ -613,7 +629,9 @@
         ["糖原池", Math.round(t.est_glycogen_g), "g", "估算"]
       ].map(([k, v, u, note]) => `<div><dt>${k}${note ? ` · ${note}` : ""}</dt><dd>${dash(v)}${v != null && u ? `<small>${u}</small>` : ""}</dd></div>`).join("");
       $("advice").textContent = t.agent_advice || "";
-      $("focus").textContent = `训练内容：${t.workout_focus}`;
+      $("focus").textContent = t.workout_focus ? `训练内容：${t.workout_focus}` : "";
+      $("carb-seg").classList.toggle("hidden", !s.carbCyclingEnabled);
+      $("carb-optin-hint").classList.toggle("hidden", !!s.carbCyclingEnabled);
       document.querySelectorAll(".seg button").forEach((b) => {
         const on = b.dataset.level === t.carb_level;
         b.classList.toggle("on", on);
@@ -649,21 +667,38 @@
           <span class="s-name"><b>${esc(x.name)}</b> <span class="muted small">${esc(x.dose)}</span><br><span class="small muted">${esc(x.timing)}</span></span>
         </button>`).join("");
 
-      // v. 本周
-      $("week").innerHTML = s.schedule.map((d) => {
-        const isToday = d.day_index === s.todayIndex;
-        const plan = isToday ? t.carb_level : d.plan;
-        const fc = s.forecast.find((x) => x.dayIndex === d.day_index);
-        return `<button class="day ${isToday ? "is-today" : ""}" onclick="cycleDay(${d.day_index}, '${NEXT[d.plan]}')" title="切换为${LV[NEXT[d.plan]]}">
-          <div class="d">${d.day}${isToday ? " · 今天" : ""}</div>
-          <div class="lv lv-${plan}">${LV_SHORT[plan]}</div>
-          <div class="f">${esc(isToday ? t.workout_focus : d.focus)}</div>
-          <div class="k">碳水 ${fc ? fc.cG : "—"} g · ${fc ? fmt(fc.intakeKcal) : "—"}</div>
-        </button>`;
-      }).join("");
-      $("chart").innerHTML = forecastSvg(s.forecast, p.body_weight_kg);
-      const last = s.forecast[s.forecast.length - 1];
-      $("chart-end").textContent = `第 7 天：净重 ${kg(last.predictedTissueKg)} kg（${sign(+(last.predictedTissueKg - p.body_weight_kg).toFixed(2))}）`;
+      // v. 本周 / 可选算法建议
+      const cycling = !!s.carbCyclingEnabled;
+      $("week-title").innerHTML = cycling ? `<i>v.</i>本周计划与体重预测` : `<i>v.</i>碳水循环与训练建议（可选算法）`;
+      $("week-aside").innerHTML = cycling
+        ? `点击某天切换周模板档位 · <button type="button" class="linkbtn" onclick="disableCarbCycling()">关闭碳水循环</button>`
+        : `当前使用日常均衡基准，未套用硬编码训练计划`;
+      $("week-active").classList.toggle("hidden", !cycling);
+      $("week-advisory").classList.toggle("hidden", cycling);
+      if (cycling) {
+        $("week").innerHTML = s.schedule.map((d) => {
+          const isToday = d.day_index === s.todayIndex;
+          const plan = isToday ? t.carb_level : d.plan;
+          const fc = s.forecast.find((x) => x.dayIndex === d.day_index);
+          const nextPlan = NEXT[d.plan] || "medium";
+          return `<button class="day ${isToday ? "is-today" : ""}" onclick="cycleDay(${d.day_index}, '${nextPlan}')" title="切换为${LV[nextPlan]}">
+            <div class="d">${d.day}${isToday ? " · 今天" : ""}</div>
+            <div class="lv lv-${plan}">${LV_SHORT[plan] || "均"}</div>
+            <div class="f">${esc(isToday ? t.workout_focus : d.focus)}</div>
+            <div class="k">碳水 ${fc ? fc.cG : "—"} g · ${fc ? fmt(fc.intakeKcal) : "—"}</div>
+          </button>`;
+        }).join("");
+        $("chart").innerHTML = forecastSvg(s.forecast, p.body_weight_kg);
+        const last = s.forecast[s.forecast.length - 1];
+        $("chart-end").textContent = `第 7 天：净重 ${kg(last.predictedTissueKg)} kg（${sign(+(last.predictedTissueKg - p.body_weight_kg).toFixed(2))}）`;
+      } else if (s.advisory) {
+        const adv = s.advisory;
+        $("advisory-note").textContent = `${adv.name}：${adv.description}（${adv.note}）`;
+        const lv = adv.levels || {};
+        $("advisory-levels").innerHTML = [["高碳参考", lv.high], ["中碳参考", lv.medium], ["低碳参考", lv.low]]
+          .filter(([, x]) => x)
+          .map(([label, x]) => `<div><dt>${label} · ${fmt(x.kcal)} kcal</dt><dd>${x.c}<small>g 碳水 · P${x.p}/F${x.f}</small></dd></div>`).join("");
+      }
 
       // vi. 校准
       const cal = s.calibrationPreview;
@@ -685,7 +720,7 @@
         const shift = r.scale_weight_kg != null && r.dewatered_weight_kg != null ? +(r.scale_weight_kg - r.dewatered_weight_kg).toFixed(2) : null;
         return `<tr class="${r.date === s.date ? "today" : ""}">
           <td>${r.date.slice(5)}</td>
-          <td class="tag lv-${r.carb_level}">${LV_SHORT[r.carb_level]}</td>
+          <td class="tag lv-${r.carb_level}">${LV_SHORT[r.carb_level] || "均"}</td>
           <td class="r">${r.intake_kcal ? fmt(r.intake_kcal) : "—"} / ${fmt(r.target_tdee)}</td>
           <td class="r">${Math.round(r.est_glycogen_g)}${shift != null ? ` <span class="muted small">${sign(shift)}</span>` : ""}</td>
           <td class="r">${kg(r.scale_weight_kg)}</td>
@@ -780,6 +815,8 @@
     // ---------- 交互 ----------
     const setLevel = (level) => dispatch("set_day_context", { carbLevel: level });
     const cycleDay = (dayIndex, plan) => dispatch("update_weekly_schedule", { dayIndex, plan });
+    const applyTrainingTemplate = (template) => dispatch("update_weekly_schedule", { template });
+    const disableCarbCycling = () => dispatch("set_profile", { carbCyclingEnabled: false });
     const toggleSupp = (supplementId, taken) => dispatch("update_supplement_stack", { supplementId, taken });
     const delMeal = (mealId) => dispatch("delete_meal_item", { mealId });
     async function editMeal(mealId,expectedRevision,currentGrams) {
@@ -1083,7 +1120,10 @@
             ['步数',x.steps==null?'—':x.steps]];
           if(x.bloodPressure)fields.push(['血压',x.bloodPressure.systolic+'/'+x.bloodPressure.diastolic]);
           if(x.temperatureC)fields.push(['体温',x.temperatureC.value+'°C']);
-          if(n)fields.push(['训练/碳水',({high:'高碳',medium:'中碳',low:'低碳'}[n.carbLevel]||'—')],['剩余碳水',n.remaining.c+' g'],['剩余蛋白',n.remaining.p+' g']);
+          if(n){
+            if(n.carbCyclingEnabled)fields.push(['训练/碳水',({high:'高碳',medium:'中碳',low:'低碳'}[n.carbLevel]||'均衡')]);
+            fields.push(['剩余热量',n.remaining.kcal+' kcal'],['剩余碳水',n.remaining.c+' g'],['剩余蛋白',n.remaining.p+' g']);
+          }
           const notes=(m.noteworthy||[]).slice(0,1).map(v=>v.observation).join('；');
           return `<article class="household-card"><h3>${esc(m.name)} <small>${m.mode==='performance'?'运动营养':'日常观察'}</small></h3>
             <div class="mini">${fields.map(([a,b])=>`<div><span>${esc(a)}</span> ${esc(b)}</div>`).join('')}</div>

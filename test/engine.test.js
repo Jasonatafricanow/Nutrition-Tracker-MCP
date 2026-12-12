@@ -24,14 +24,33 @@ test("Mifflin / 糖原水 / 准备度 纯函数", () => {
   assert.equal(readinessScore({ hrv: 72, rhr: 53, sleep: 7.8, hrvBaseline: 68, rhrBaseline: 54 }).status, "OPTIMAL");
 });
 
-test("今天按周模板生成；本地日期不受 UTC 影响", () => {
+test("新用户默认日常均衡基准（不硬编码高碳日与健身排期）；本地日期不受 UTC 影响", () => {
   const c = clock("2026-10-14T06:30:00+08:00"); // UTC 仍是 10-13
   const e = createEngine(tmpDb(), { now: c.now, timeZone:"Asia/Shanghai" });
   const s = e.buildSnapshot();
   assert.equal(s.date, "2026-10-14");
   assert.equal(s.todayIndex, 2); // 周三
-  assert.equal(s.today.carb_level, "high");
+  assert.equal(s.carbCyclingEnabled, false);
+  assert.equal(s.planMode, "standard");
+  assert.equal(s.today.carb_level, "standard");
+  assert.equal(s.today.is_training_day, 0);
+  assert.equal(s.today.workout_focus, "");
+  assert.equal(s.targets.c, s.weeklyBase.c);
   assert.equal(s.forecast.length, 7);
+  // 建议算法只读，不会写入用户计划
+  const advice = e.execute("get_carb_cycling_advice", { template: "hypertrophy_4day" });
+  assert.equal(advice.advisoryOnly, true);
+  assert.equal(advice.week[2].plan, "high");
+  assert.equal(e.buildSnapshot().carbCyclingEnabled, false);
+  // 显式套用参考模板后才启用碳水循环
+  e.execute("update_weekly_schedule", { template: "hypertrophy_4day" });
+  const opted = e.buildSnapshot();
+  assert.equal(opted.carbCyclingEnabled, true);
+  assert.equal(opted.today.carb_level, "high");
+  // 可随时关闭碳水循环回到日常均衡
+  e.execute("set_profile", { carbCyclingEnabled: false });
+  assert.equal(e.buildSnapshot().today.carb_level, "standard");
+  assert.equal(e.buildSnapshot().carbCyclingEnabled, false);
 });
 
 test("膳食：食材库换算、删除后汇总回落", () => {
@@ -50,6 +69,7 @@ test("膳食：食材库换算、删除后汇总回落", () => {
 
 test("恢复参考指数不能强制切换训练档位", () => {
   const e = createEngine(tmpDb(), { now: clock("2026-10-14T07:00:00+08:00").now, timeZone:"Asia/Shanghai" });
+  e.execute("update_weekly_schedule", { template: "hypertrophy_4day" });
   const r = e.execute("log_morning_checkin", { hrvMs: 41, hrvMetric:"RMSSD", rhrBpm: 63, sleepHours: 5.1 });
   assert.equal(r.cnsStatus, "RECOVERY_FLAG");
   assert.equal(r.carbLevel, "high");

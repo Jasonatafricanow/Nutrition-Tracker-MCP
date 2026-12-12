@@ -161,7 +161,7 @@ export function createHousehold({configPath,dir,engineFactory,primaryEngine=null
           items:d.meals.filter(x=>x.slot===slot).map(x=>({id:x.id,name:x.name,weightG:x.weight_g,revision:x.revision??0}))}))})):null;
       const lastSleep=latestWith('sleep_hours');
       return {memberId:m.id,name:m.name,mode:m.mode,asOf:snapshot.date,recentMeals,
-        nutrition:m.mode==='performance'?{carbLevel:today.carb_level,training:!!today.is_training_day,
+        nutrition:m.mode==='performance'?{carbCyclingEnabled:snapshot.carbCyclingEnabled,carbLevel:today.carb_level,training:!!today.is_training_day,
           remaining:{kcal:Math.round(snapshot.targets.kcal-today.intake_kcal),p:Math.round(snapshot.targets.p-today.p_g),c:Math.round(snapshot.targets.c-today.c_g),f:Math.round(snapshot.targets.f-today.f_g)},
           targets:snapshot.targets}:null,
         latest:{weightKg:latestWith('scale_weight_kg')?.scale_weight_kg??null,weightDate:latestWith('scale_weight_kg')?.date??null,

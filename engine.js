@@ -5,56 +5,23 @@ import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import { photoEstimateSchema, PHOTO_ESTIMATE_VERSION, PHOTO_ESTIMATION_PROMPT, PHOTO_ESTIMATE_EXAMPLE } from "./photo-estimation.js";
 
-// ==================== 1. 生理常量 ====================
-export const CARB_PRESETS = {
-  high: {
-    label: "高碳日 (HIGH CARB)",
-    isTrainingDay: true,
-    carbWeight: 1.4, fatWeight: 0.7,
-    tdeeFactor: 1.06,
-    glycogenDeltaG: 120,
-    defaultFocus: "下肢臀腿 / 背部高容量复合日",
-    advice: "高碳日仅是营养分配计划。结合训练负荷安排摄入；围训练期进食时机因人而异，不作固定比例或补剂处方。"
-  },
-  medium: {
-    label: "中碳日 (MED CARB)",
-    isTrainingDay: true,
-    carbWeight: 1.0, fatWeight: 1.0,
-    tdeeFactor: 1.00,
-    glycogenDeltaG: 0,
-    defaultFocus: "胸肩推类 / 手臂肌肥大",
-    advice: "中碳日：结合实际训练需求分配蛋白质、脂肪及碳水，注意饮食多样化。"
-  },
-  low: {
-    label: "低碳日 (LOW CARB)",
-    isTrainingDay: false,
-    carbWeight: 0.5, fatWeight: 1.3,
-    tdeeFactor: 0.94,
-    glycogenDeltaG: -110,
-    defaultFocus: "主动恢复 / 筋膜放松 / Zone 2",
-    advice: "低碳日仅是计划安排，不代表改善胰岛素敏感性的医学干预。恢复日仍需确保总能量和个人碳水需求。"
-  }
+import {
+  CARB_PRESETS, DAY_NAMES, NEUTRAL_SCHEDULE, TRAINING_SPLIT_TEMPLATES, SUPPLEMENT_CATALOG_SUGGESTIONS,
+  GLYCOGEN_BASE_G, GLYCOGEN_MIN_G, GLYCOGEN_MAX_G, KCAL_PER_KG, MIN_INTAKE_KCAL,
+  kcalOf, macroPlan, waterShiftKg, suggestCarbCyclingPlan
+} from "./protocols.js";
+
+export {
+  CARB_PRESETS, MIN_INTAKE_KCAL, TRAINING_SPLIT_TEMPLATES, SUPPLEMENT_CATALOG_SUGGESTIONS,
+  macroPlan, waterShiftKg, suggestCarbCyclingPlan
 };
 
+// ==================== 1. 生理常量 ====================
 export const MEAL_SLOTS = ["早餐", "午餐", "晚餐", "练前餐", "练后餐", "加餐"];
-const DAY_NAMES = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+const presetOf = (lv) => CARB_PRESETS[lv] ?? CARB_PRESETS.standard;
 
-const GLYCOGEN_BASE_G = 360;          // 标准肌糖原池
-const GLYCOGEN_MIN_G = 200, GLYCOGEN_MAX_G = 550;
-const WATER_PER_GLYCOGEN = 4.0;       // 1g 糖原 + 3g 结合水
-const KCAL_PER_KG = 7700;
 const EWMA_ALPHA = 0.25;
 const CAL_DAMPING = 0.35, CAL_MAX_STEP = 120, CAL_BOUND = 0.18;
-
-const DEFAULT_SCHEDULE = [
-  ["medium", "胸+三头肌肥大"],
-  ["low", "休息 / 核心拉伸"],
-  ["high", "下肢深蹲复合日"],
-  ["low", "Zone 2 有氧恢复"],
-  ["high", "背部硬拉+二头"],
-  ["medium", "肩部+薄弱肌群"],
-  ["low", "完全休息日"]
-];
 
 const DEFAULT_SUPPLEMENTS = [
   ["creatine", "一水肌酸 (Creatine)", "5g", "练后 / 固定时间", 1],
@@ -87,43 +54,10 @@ const DEFAULT_FOODS = [
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const round1 = (v) => Math.round(v * 10) / 10;
 const round2 = (v) => Math.round(v * 100) / 100;
-const kcalOf = (p, c, f) => Math.round(p * 4 + c * 4 + f * 9);
 
 export function mifflinBmr({ gender, age, height_cm, weightKg }) {
   const base = 10 * weightKg + 6.25 * height_cm - 5 * age;
   return Math.round(gender === "female" ? base - 161 : base + 5);
-}
-
-// 目标 + 配比 + 碳水循环三层融合：
-//   周均摄入 K = 校准 TDEE + 目标缺口/盈余；配比把 K 拆成基准克数 P0/C0/F0；
-//   蛋白质每天恒定，碳水/脂肪按档位权重在一周内重新分配，并按周模板归一化，
-//   保证一周平均下来碳水 = C0、脂肪 = F0。
-export const MIN_INTAKE_KCAL = 1000;
-export function macroPlan({ adaptiveTdee, goalKcal, ratioP, ratioC, ratioF }, weekPlans) {
-  const baseKcal = Math.max(MIN_INTAKE_KCAL, adaptiveTdee + goalKcal);
-  const base = {
-    kcal: baseKcal,
-    p: (baseKcal * ratioP) / 100 / 4,
-    c: (baseKcal * ratioC) / 100 / 4,
-    f: (baseKcal * ratioF) / 100 / 9
-  };
-  const avgW = (key) => weekPlans.reduce((s, lv) => s + CARB_PRESETS[lv][key], 0) / weekPlans.length;
-  const cAvg = avgW("carbWeight"), fAvg = avgW("fatWeight");
-  const forLevel = (level) => {
-    const ps = CARB_PRESETS[level];
-    const p = Math.round(base.p);
-    const c = Math.round((base.c * ps.carbWeight) / cAvg);
-    const f = Math.round((base.f * ps.fatWeight) / fAvg);
-    return { p, c, f, kcal: kcalOf(p, c, f) };
-  };
-  return {
-    base: { kcal: base.kcal, p: Math.round(base.p), c: Math.round(base.c), f: Math.round(base.f) },
-    forLevel
-  };
-}
-
-export function waterShiftKg(glycogenG) {
-  return ((glycogenG - GLYCOGEN_BASE_G) * WATER_PER_GLYCOGEN) / 1000;
 }
 
 export function readinessScore({ hrv, rhr, sleep, hrvBaseline, rhrBaseline }) {
@@ -162,7 +96,7 @@ const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
 }, "无效日历日期");
 
 // ==================== 3. 工具参数定义 (MCP 与 HTTP 共用) ====================
-const carbLevel = z.enum(["high", "medium", "low"]);
+const carbLevel = z.enum(["standard", "high", "medium", "low"]);
 const mealItem = z.object({
   name: z.string().optional().describe("食物名称；用 foodId 时可省略"),
   foodId: z.string().optional().describe("食材库 ID，给出后按每 100g 营养 × 克重自动计算 p/c/f"),
@@ -256,7 +190,8 @@ export const TOOL_DEFS = {
       goalKcal: z.number().int().min(-1000).max(1000).optional().describe("周均每日热量缺口/盈余：-500 减脂 / -300 温和减脂 / 0 维持 / +300 干净增肌 / +500 强力增肌"),
       ratioP: z.number().int().min(10).max(70).optional().describe("周均蛋白质供能比 %"),
       ratioC: z.number().int().min(5).max(75).optional().describe("周均碳水供能比 %"),
-      ratioF: z.number().int().min(10).max(70).optional().describe("周均脂肪供能比 %；三项之和必须为 100")
+      ratioF: z.number().int().min(10).max(70).optional().describe("周均脂肪供能比 %；三项之和必须为 100"),
+      carbCyclingEnabled: z.boolean().optional().describe("是否开启碳水循环与训练分化排期；默认关闭（日常均衡基准），按需显式开启")
     }
   },
   log_morning_checkin: {
@@ -286,8 +221,14 @@ export const TOOL_DEFS = {
     description: "用户确认指定日期整天饮食已记完整；校准只使用确认过的日记。补录或删除食物会自动取消完成标记。",
     shape: { date: calendarDate.optional(), complete: z.boolean().default(true) }
   },
+  get_carb_cycling_advice: {
+    description: "只读：基于当前 TDEE 与目标计算碳水循环、训练分化模板与可选补剂参考建议，不写入或更改个人计划。",
+    shape: {
+      template: z.enum(["hypertrophy_4day", "balanced_3day", "flat_baseline"]).default("hypertrophy_4day")
+    }
+  },
   set_day_context: {
-    description: "手动切换今天的碳水档位 (high/medium/low)、训练/休息日、训练部位与当日建议，自动重算宏量配额与补剂静默",
+    description: "手动切换今天的碳水档位 (standard/high/medium/low)、训练/休息日、训练部位与当日建议；切到 high/medium/low 时自动开启碳水循环",
     shape: {
       carbLevel,
       isTrainingDay: z.boolean().optional(),
@@ -296,8 +237,9 @@ export const TOOL_DEFS = {
     }
   },
   update_weekly_schedule: {
-    description: "修改周模板（周一至周日）的碳水档位与训练内容。给 schedule(7 项) 整体替换，或给 dayIndex+plan 改单天。改到今天所在星期时同步改今日档位。",
+    description: "修改周模板（周一至周日）的碳水档位与训练内容。可给 template 套用参考模板、给 schedule(7 项) 整体替换，或给 dayIndex+plan 改单天。改到今天所在星期时同步改今日档位。",
     shape: {
+      template: z.enum(["flat_baseline", "hypertrophy_4day", "balanced_3day"]).optional().describe("可选：应用预设参考模板（flat_baseline 关闭碳水循环）"),
       dayIndex: z.number().int().min(0).max(6).optional().describe("0=周一 ... 6=周日"),
       plan: carbLevel.optional(),
       focus: z.string().optional(),
@@ -560,6 +502,7 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
       ratio_p INTEGER NOT NULL DEFAULT 30,
       ratio_c INTEGER NOT NULL DEFAULT 40,
       ratio_f INTEGER NOT NULL DEFAULT 30,
+      carb_cycling_enabled INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS weekly_schedule (
@@ -709,9 +652,9 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
 
   const q = (sql) => db.prepare(sql);
 
-  // 旧库补列（v5.0 的库没有目标/配比字段）
+  // 旧库补列（v5.0 的库没有目标/配比字段；新增碳水循环显式开关，默认关闭）
   const profileCols = new Set(q("PRAGMA table_info(user_profile)").all().map((c) => c.name));
-  for (const [col, def] of [["goal_kcal", 0], ["ratio_p", 30], ["ratio_c", 40], ["ratio_f", 30]]) {
+  for (const [col, def] of [["goal_kcal", 0], ["ratio_p", 30], ["ratio_c", 40], ["ratio_f", 30], ["carb_cycling_enabled", 0]]) {
     if (!profileCols.has(col)) db.exec(`ALTER TABLE user_profile ADD COLUMN ${col} INTEGER NOT NULL DEFAULT ${def}`);
   }
 
@@ -759,16 +702,16 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
          VALUES (1, ?, ?, ?, ?, ?, NULL, ?, ?, 68, 54, ?)`)
         .run(prof.gender, prof.age, prof.height_cm, prof.activity, prof.weightKg, formula, formula, nowIso());
       const insS = q("INSERT INTO weekly_schedule (day_index, plan, focus) VALUES (?, ?, ?)");
-      DEFAULT_SCHEDULE.forEach(([plan, focus], i) => insS.run(i, plan, focus));
+      NEUTRAL_SCHEDULE.forEach(([plan, focus], i) => insS.run(i, plan, focus));
       const insSup = q("INSERT INTO supplements (id, name, dose, timing, active_on_rest, sort) VALUES (?, ?, ?, ?, ?, ?)");
       DEFAULT_SUPPLEMENTS.forEach((s, i) => insSup.run(...s, i));
       const insF = q("INSERT INTO foods (id, name, p, c, f, created_at) VALUES (?, ?, ?, ?, ?, ?)");
       DEFAULT_FOODS.forEach((f) => insF.run(...f, nowIso()));
-      journal("SYSTEM_INIT", "init", {}, "数据库初始化：默认档案、周排期、补剂栈与食材库已写入");
+      journal("SYSTEM_INIT", "init", {}, "数据库初始化：默认基础档案与食材库已写入（碳水循环/训练排期默认关闭，可按需开启）");
     });
   }
 
-  // 演示数据：过去 6 天账本 + 今天的晨起打卡，呈现轻微代谢适应
+  // 演示数据：过去 6 天账本 + 今天的晨起打卡，呈现轻微代谢适应（显式开启碳水循环示例）
   function seedDemo() {
     if (q("SELECT COUNT(*) AS n FROM daily_ledger").get().n > 0) return;
     const t = today();
@@ -782,6 +725,9 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
       [-1, "low", "核心拉伸", 1700, 270, 74.46, 74.82, 74.92, 67, 54, 7.5]
     ];
     tx(() => {
+      q("UPDATE user_profile SET carb_cycling_enabled = 1 WHERE id = 1").run();
+      const updS = q("UPDATE weekly_schedule SET plan = ?, focus = ? WHERE day_index = ?");
+      TRAINING_SPLIT_TEMPLATES.hypertrophy_4day.schedule.forEach(([plan, focus], i) => updS.run(plan, focus, i));
       const ins = q(`INSERT INTO daily_ledger (date, carb_level, is_training_day, workout_focus, intake_kcal,
           p_g, c_g, f_g, target_tdee, est_glycogen_g, scale_weight_kg, dewatered_weight_kg, ewma_weight_kg,
           hrv_ms, rhr_bpm, sleep_hours, readiness_score, cns_status)
@@ -790,7 +736,7 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
         const r = readinessScore({ hrv, rhr, sleep, hrvBaseline: p.hrv_baseline, rhrBaseline: p.rhr_baseline });
         ins.run(offsetDateStr(t, off), plan, plan === "low" ? 0 : 1, focus, intake,
           plan === "high" ? 300 : plan === "medium" ? 195 : 75,
-          Math.round(p.adaptive_tdee * CARB_PRESETS[plan].tdeeFactor), gly, scale, dew, ewma,
+          Math.round(p.adaptive_tdee * presetOf(plan).tdeeFactor), gly, scale, dew, ewma,
           hrv, rhr, sleep, r.score, r.status);
       }
       q("UPDATE daily_ledger SET intake_complete = 1 WHERE date < ? AND intake_kcal > 0").run(t);
@@ -809,36 +755,44 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
   const bodyWeight = (p) => p.ewma_weight_kg ?? p.weight_kg;
   const currentPlan = () => {
     const p = getProfile();
+    const week = p.carb_cycling_enabled ? getSchedule().map((s) => s.plan) : Array(7).fill("standard");
     return macroPlan(
       { adaptiveTdee: p.adaptive_tdee, goalKcal: p.goal_kcal, ratioP: p.ratio_p, ratioC: p.ratio_c, ratioF: p.ratio_f },
-      getSchedule().map((s) => s.plan)
+      week
     );
   };
 
   function glycogenAfter(date, level) {
     const prev = getPrevRow(date);
-    return clamp((prev ? prev.est_glycogen_g : GLYCOGEN_BASE_G) + CARB_PRESETS[level].glycogenDeltaG, GLYCOGEN_MIN_G, GLYCOGEN_MAX_G);
+    return clamp((prev ? prev.est_glycogen_g : GLYCOGEN_BASE_G) + presetOf(level).glycogenDeltaG, GLYCOGEN_MIN_G, GLYCOGEN_MAX_G);
   }
 
-  // 每天第一次被访问时按周模板生成当天账本行
+  // 每天第一次被访问时生成当天账本行：未开碳水循环时保持日常均衡基准，不套用硬编码训练分化
   function ensureToday() {
     const t = today();
     if (getRow(t)) return t;
+    const p = getProfile();
+    if (!p.carb_cycling_enabled) {
+      q(`INSERT OR IGNORE INTO daily_ledger (date, carb_level, is_training_day, workout_focus, agent_advice, target_tdee, est_glycogen_g)
+         VALUES (?, 'standard', 0, '', '', ?, ?)`)
+        .run(t, p.adaptive_tdee, GLYCOGEN_BASE_G);
+      return t;
+    }
     const s = getSchedule()[weekdayIndex(t)];
-    const preset = CARB_PRESETS[s.plan];
+    const preset = presetOf(s.plan);
     q(`INSERT OR IGNORE INTO daily_ledger (date, carb_level, is_training_day, workout_focus, agent_advice, target_tdee, est_glycogen_g)
        VALUES (?, ?, ?, ?, ?, ?, ?)`)
       .run(t, s.plan, preset.isTrainingDay ? 1 : 0, s.focus, preset.advice,
-        Math.round(getProfile().adaptive_tdee * preset.tdeeFactor), glycogenAfter(t, s.plan));
+        Math.round(p.adaptive_tdee * preset.tdeeFactor), glycogenAfter(t, s.plan));
     return t;
   }
 
   function applyDayLevel(date, level, { isTrainingDay, focus, advice } = {}) {
-    const preset = CARB_PRESETS[level];
+    const preset = presetOf(level);
     q(`UPDATE daily_ledger SET carb_level = ?, is_training_day = ?, workout_focus = ?, agent_advice = ?,
          target_tdee = ?, est_glycogen_g = ? WHERE date = ?`)
-      .run(level, (isTrainingDay ?? preset.isTrainingDay) ? 1 : 0, focus || preset.defaultFocus,
-        advice || preset.advice, Math.round(getProfile().adaptive_tdee * preset.tdeeFactor),
+      .run(level, (isTrainingDay ?? preset.isTrainingDay) ? 1 : 0, focus !== undefined ? focus : preset.defaultFocus,
+        advice !== undefined ? advice : preset.advice, Math.round(getProfile().adaptive_tdee * preset.tdeeFactor),
         glycogenAfter(date, level), date);
   }
 
@@ -859,12 +813,19 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
   function ensureLedger(date) {
     if (date > today()) throw new ToolError("不能写入未来业务日期");
     if (getRow(date)) return;
+    const p = getProfile();
+    if (!p.carb_cycling_enabled) {
+      q(`INSERT OR IGNORE INTO daily_ledger (date, carb_level, is_training_day, workout_focus, agent_advice, target_tdee, est_glycogen_g)
+        VALUES (?, 'standard', 0, '', '', ?, ?)`)
+        .run(date, p.adaptive_tdee, GLYCOGEN_BASE_G);
+      return;
+    }
     const s = getSchedule()[weekdayIndex(date)];
-    const preset = CARB_PRESETS[s.plan];
+    const preset = presetOf(s.plan);
     q(`INSERT OR IGNORE INTO daily_ledger (date, carb_level, is_training_day, workout_focus, agent_advice, target_tdee, est_glycogen_g)
       VALUES (?, ?, ?, ?, ?, ?, ?)`)
       .run(date, s.plan, preset.isTrainingDay ? 1 : 0, s.focus, preset.advice,
-        Math.round(getProfile().adaptive_tdee * preset.tdeeFactor), GLYCOGEN_BASE_G);
+        Math.round(p.adaptive_tdee * preset.tdeeFactor), GLYCOGEN_BASE_G);
   }
 
   function recalcIntake(date) {
@@ -1101,11 +1062,12 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
   function targetForDate(date) {
     const t = today(), schedule = getSchedule(), profile = getProfile();
     const todayRow = getRow(t), ti = weekdayIndex(t);
-    const week = schedule.map((s, i) => i === ti ? todayRow.carb_level : s.plan);
+    const cycling = !!profile.carb_cycling_enabled;
+    const week = cycling ? schedule.map((s, i) => i === ti ? todayRow.carb_level : s.plan) : Array(7).fill("standard");
     const macro = macroPlan({ adaptiveTdee: profile.adaptive_tdee, goalKcal: profile.goal_kcal,
       ratioP: profile.ratio_p, ratioC: profile.ratio_c, ratioF: profile.ratio_f }, week);
     const row = date <= t ? getRow(date) : null;
-    const level = row?.carb_level ?? schedule[weekdayIndex(date)].plan;
+    const level = cycling ? (row?.carb_level ?? schedule[weekdayIndex(date)].plan) : "standard";
     return { carbLevel: level, basis: row ? "ledger" : "weekly_schedule", ...macro.forLevel(level) };
   }
   function planDay(date) {
@@ -1245,6 +1207,7 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
       const templates=q("SELECT id,name,source_slot FROM meal_templates ORDER BY created_at DESC,id LIMIT 10").all();
       return {result:{
         ok:true,date:s.date,timeZone:s.timeZone,
+        carbCyclingEnabled:s.carbCyclingEnabled,planMode:s.planMode,
         carbLevel:s.today.carb_level,workoutFocus:s.today.workout_focus,
         target:{...s.targets},
         consumed:{kcal:s.today.intake_kcal,p:s.today.p_g,c:s.today.c_g,f:s.today.f_g},
@@ -1277,20 +1240,28 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
       if (ratio.p + ratio.c + ratio.f !== 100) {
         throw new ToolError(`P/C/F 供能比之和必须为 100，当前 ${ratio.p}+${ratio.c}+${ratio.f}=${ratio.p + ratio.c + ratio.f}`);
       }
+      const cycling = a.carbCyclingEnabled === undefined ? p.carb_cycling_enabled : (a.carbCyclingEnabled ? 1 : 0);
       tx(() => {
         q(`UPDATE user_profile SET gender = ?, age = ?, height_cm = ?, activity_factor = ?, weight_kg = ?,
              formula_tdee = ?, adaptive_tdee = ?, hrv_baseline = ?, rhr_baseline = ?,
-             goal_kcal = ?, ratio_p = ?, ratio_c = ?, ratio_f = ?, updated_at = ? WHERE id = 1`)
+             goal_kcal = ?, ratio_p = ?, ratio_c = ?, ratio_f = ?, carb_cycling_enabled = ?, updated_at = ? WHERE id = 1`)
           .run(next.gender, next.age, next.height_cm, next.activity, weightKg, formula, formula + offset,
             a.hrvBaseline ?? p.hrv_baseline, a.rhrBaseline ?? p.rhr_baseline,
-            goal, ratio.p, ratio.c, ratio.f, nowIso());
+            goal, ratio.p, ratio.c, ratio.f, cycling, nowIso());
         const row = getRow(today());
-        q("UPDATE daily_ledger SET target_tdee = ? WHERE date = ?")
-          .run(Math.round((formula + offset) * CARB_PRESETS[row.carb_level].tdeeFactor), row.date);
+        if (a.carbCyclingEnabled === false) {
+          const updS = q("UPDATE weekly_schedule SET plan = ?, focus = ? WHERE day_index = ?");
+          NEUTRAL_SCHEDULE.forEach(([plan, focus], i) => updS.run(plan, focus, i));
+          applyDayLevel(row.date, "standard", { isTrainingDay: false, focus: "", advice: "" });
+        } else {
+          const lv = cycling ? row.carb_level : "standard";
+          q("UPDATE daily_ledger SET target_tdee = ? WHERE date = ?")
+            .run(Math.round((formula + offset) * presetOf(lv).tdeeFactor), row.date);
+        }
       });
       const plan = currentPlan();
       return {
-        result: { ok: true, formulaTdee: formula, adaptiveTdee: formula + offset, weeklyBase: plan.base },
+        result: { ok: true, formulaTdee: formula, adaptiveTdee: formula + offset, carbCyclingEnabled: !!cycling, weeklyBase: plan.base },
         summary: `档案更新：公式 TDEE ${p.formula_tdee} → ${formula}，校准 TDEE ${formula + offset}；目标 ${goal >= 0 ? "+" : ""}${goal} → 周均 ${plan.base.kcal} kcal (P${ratio.p}/C${ratio.c}/F${ratio.f})`
       };
     },
@@ -1367,8 +1338,9 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
         if (cal.appliedDeltaKcal !== 0) {
           q("UPDATE user_profile SET adaptive_tdee = ?, updated_at = ? WHERE id = 1").run(cal.newTdee, nowIso());
           const row = getRow(today());
+          const lv = getProfile().carb_cycling_enabled ? row.carb_level : "standard";
           q("UPDATE daily_ledger SET target_tdee = ? WHERE date = ?")
-            .run(Math.round(cal.newTdee * CARB_PRESETS[row.carb_level].tdeeFactor), today());
+            .run(Math.round(cal.newTdee * presetOf(lv).tdeeFactor), today());
         }
         q(`INSERT INTO tdee_calibrations (calibrated_at, calibrated_date, window_days, expected_delta_kg, actual_ewma_delta_kg,
              raw_drift_kcal, applied_delta_kcal, old_tdee, new_tdee, diagnostic_note, evidence_hash, last_observation_date)
@@ -1387,27 +1359,55 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
       return { result:{ok:true,date,complete:a.complete},summary:`${date} 日饮食记录标记为${a.complete?"完整":"未完成"}` };
     },
 
+    get_carb_cycling_advice(a) {
+      const profile = getProfile();
+      return {
+        result: {
+          ok: true,
+          carbCyclingEnabled: !!profile.carb_cycling_enabled,
+          ...suggestCarbCyclingPlan({ profile, template: a.template }),
+          supplementReference: SUPPLEMENT_CATALOG_SUGGESTIONS
+        },
+        summary: null
+      };
+    },
+
     set_day_context(a) {
       const t = today();
-      applyDayLevel(t, a.carbLevel, { isTrainingDay: a.isTrainingDay, focus: a.workoutFocus, advice: a.agentAdvice });
+      tx(() => {
+        if (a.carbLevel !== "standard") q("UPDATE user_profile SET carb_cycling_enabled = 1, updated_at = ? WHERE id = 1").run(nowIso());
+        applyDayLevel(t, a.carbLevel, { isTrainingDay: a.isTrainingDay, focus: a.workoutFocus, advice: a.agentAdvice });
+      });
       const row = getRow(t);
       return {
-        result: { ok: true, carbLevel: row.carb_level, isTrainingDay: !!row.is_training_day, targetTdee: row.target_tdee },
-        summary: `今日切换为 ${CARB_PRESETS[a.carbLevel].label} · ${row.workout_focus}，目标消耗 ${row.target_tdee} kcal`
+        result: { ok: true, carbLevel: row.carb_level, isTrainingDay: !!row.is_training_day, targetTdee: row.target_tdee, carbCyclingEnabled: !!getProfile().carb_cycling_enabled },
+        summary: `今日切换为 ${presetOf(a.carbLevel).label}${row.workout_focus ? ` · ${row.workout_focus}` : ""}，目标消耗 ${row.target_tdee} kcal`
       };
     },
 
     update_weekly_schedule(a) {
       const upd = q("UPDATE weekly_schedule SET plan = ?, focus = COALESCE(?, focus) WHERE day_index = ?");
       const touched = [];
+      let desc = "";
       tx(() => {
-        if (a.schedule) {
+        if (a.template) {
+          const tpl = TRAINING_SPLIT_TEMPLATES[a.template];
+          tpl.schedule.forEach(([plan, focus], i) => { upd.run(plan, focus, i); touched.push(i); });
+          q("UPDATE user_profile SET carb_cycling_enabled = ?, updated_at = ? WHERE id = 1").run(tpl.carbCycling ? 1 : 0, nowIso());
+          desc = `套用模板「${tpl.name}」`;
+        } else if (a.schedule) {
           a.schedule.forEach((d, i) => { upd.run(d.plan, d.focus, i); touched.push(i); });
+          const enabled = a.schedule.some((d) => d.plan !== "standard") ? 1 : 0;
+          q("UPDATE user_profile SET carb_cycling_enabled = ?, updated_at = ? WHERE id = 1").run(enabled, nowIso());
+          desc = "整周排期已替换";
         } else if (a.dayIndex != null && a.plan) {
           upd.run(a.plan, a.focus ?? null, a.dayIndex);
           touched.push(a.dayIndex);
+          const enabled = getSchedule().some((d) => d.plan !== "standard") ? 1 : 0;
+          q("UPDATE user_profile SET carb_cycling_enabled = ?, updated_at = ? WHERE id = 1").run(enabled, nowIso());
+          desc = `${DAY_NAMES[a.dayIndex]} 改为 ${a.plan.toUpperCase()}`;
         } else {
-          throw new ToolError("需要 schedule(7 项)，或 dayIndex + plan");
+          throw new ToolError("需要 template、schedule(7 项)，或 dayIndex + plan");
         }
         const t = today();
         const ti = weekdayIndex(t);
@@ -1416,8 +1416,7 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
           applyDayLevel(t, s.plan, { focus: s.focus });
         }
       });
-      const desc = a.schedule ? "整周排期已替换" : `${DAY_NAMES[a.dayIndex]} 改为 ${a.plan.toUpperCase()}`;
-      return { result: { ok: true, schedule: getSchedule() }, summary: `周排期更新：${desc}` };
+      return { result: { ok: true, carbCyclingEnabled: !!getProfile().carb_cycling_enabled, schedule: getSchedule() }, summary: `周排期更新：${desc}` };
     },
 
     log_estimated_meal(a) {
@@ -1838,27 +1837,29 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
     const bw = bodyWeight(profile);
     const schedule = getSchedule();
     const ti = weekdayIndex(t);
-    const effectiveWeek = schedule.map((s, i) => i === ti ? row.carb_level : s.plan);
+    const cycling = !!profile.carb_cycling_enabled;
+    const todayLevel = cycling ? row.carb_level : "standard";
+    const effectiveWeek = cycling ? schedule.map((s, i) => i === ti ? row.carb_level : s.plan) : Array(7).fill("standard");
     const macro = macroPlan({ adaptiveTdee:profile.adaptive_tdee, goalKcal:profile.goal_kcal,
       ratioP:profile.ratio_p,ratioC:profile.ratio_c,ratioF:profile.ratio_f }, effectiveWeek);
-    const targets = macro.forLevel(row.carb_level);
+    const targets = macro.forLevel(todayLevel);
 
-    // 滚动 7 天预测：今天用账本档位，之后按周模板
+    // 滚动 7 天预测：今天用账本档位，之后按周模板（未开碳水循环时全周为日常均衡基准）
     const prev = getPrevRow(t);
     let gly = prev ? prev.est_glycogen_g : GLYCOGEN_BASE_G;
     let tissue = 0;
     const forecast = [];
     for (let k = 0; k < 7; k++) {
       const di = (ti + k) % 7;
-      const plan = k === 0 ? row.carb_level : schedule[di].plan;
-      const ps = CARB_PRESETS[plan];
+      const plan = cycling ? (k === 0 ? row.carb_level : schedule[di].plan) : "standard";
+      const ps = presetOf(plan);
       const { p: pG, c: cG, f: fG, kcal: intakeKcal } = macro.forLevel(plan);
       const tdee = Math.round(profile.adaptive_tdee * ps.tdeeFactor);
       tissue += (intakeKcal - tdee) / KCAL_PER_KG;
       gly = clamp(gly + ps.glycogenDeltaG, GLYCOGEN_MIN_G, GLYCOGEN_MAX_G);
       forecast.push({
         offset: k, date: offsetDateStr(t, k), day: DAY_NAMES[di], dayIndex: di, plan,
-        focus: k === 0 ? row.workout_focus : schedule[di].focus,
+        focus: cycling ? (k === 0 ? row.workout_focus : schedule[di].focus) : "",
         intakeKcal, tdee, pG, cG, fG, glycogenG: gly,
         predictedTissueKg: round2(bw + tissue),
         predictedScaleKg: round2(bw + tissue + waterShiftKg(gly))
@@ -1870,19 +1871,24 @@ export function createEngine(dbPath, { demo = false, now = () => new Date(), tim
       .map((s) => ({
         id: s.id, name: s.name, timing: s.timing,
         dose: s.custom_dose || s.dose, taken: !!s.taken,
-        muted: !row.is_training_day && !s.active_on_rest
+        muted: cycling && !row.is_training_day && !s.active_on_rest
       }));
 
     const journals = q("SELECT * FROM mcp_event_journal ORDER BY id DESC LIMIT 12").all();
 
     return {
       demo, date: t, todayIndex: ti, timeZone,
+      carbCyclingEnabled: cycling,
+      planMode: cycling ? "carb_cycling" : "standard",
+      advisory: suggestCarbCyclingPlan({ profile, template: "hypertrophy_4day" }),
       nutritionWarnings: (() => {
         const proteinPerKg = targets.p / Math.max(1,bw);
         return proteinPerKg < 1.2 ? [`蛋白质计划约 ${proteinPerKg.toFixed(2)}g/kg；对训练者可能偏低，请根据个人需要核对目标`] : [];
       })(),
       profile: { ...profile, bmr: mifflinBmr({ ...profile, weightKg: bw }), body_weight_kg: bw },
-      today: { ...row, label: CARB_PRESETS[row.carb_level].label },
+      today: { ...row, carb_level: todayLevel, is_training_day: cycling ? row.is_training_day : 0,
+        workout_focus: cycling ? row.workout_focus : "", agent_advice: cycling ? row.agent_advice : "",
+        label: presetOf(todayLevel).label },
       targets,
       weeklyBase: macro.base,
       effectiveWeekTargets: effectiveWeek.map((lv, i) => ({ dayIndex:i, plan:lv, ...macro.forLevel(lv) })),

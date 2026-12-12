@@ -214,6 +214,12 @@ app.get("/api/session", (req, res) => {
 });
 
 app.get("/api/snapshot", (req, res) => res.json(engine.buildSnapshot()));
+app.get("/api/advisory", (req, res) => {
+  try {
+    const template = typeof req.query.template === "string" ? req.query.template : undefined;
+    res.json(engine.execute("get_carb_cycling_advice", template ? { template } : {}, "HTTP_READ"));
+  } catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+});
 app.get("/api/household", (req,res)=> {
   if (!household) return res.status(404).json({error:"Household mode disabled"});
   if (!sameOrigin(req)) return res.status(403).json({error:"Origin denied"});

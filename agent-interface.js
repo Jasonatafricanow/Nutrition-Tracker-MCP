@@ -7,7 +7,7 @@ import {summarizeNutritionExport,dayMinus} from './health-summary.js';
 const READ_GROUPS = {
   daily: ['household','member','meals','foods','health_history','templates'],
   photo: ['get_photo_estimation_protocol','get_photo_meal_draft'],
-  planning: ['get_snapshot','get_agent_context','set_day_context','update_weekly_schedule','calibrate_metabolic_tdee'],
+  planning: ['get_snapshot','get_agent_context','get_carb_cycling_advice','set_day_context','update_weekly_schedule','calibrate_metabolic_tdee'],
   history: ['get_meal_history','get_meal_corrections','export_nutrition_data','report'],
   extras: ['recipes','meal_plan','shopping_list','save_meal_template','log_meal_template','update_supplement_stack','add_food_to_library','family_recipes','barcode']
 };
@@ -19,7 +19,7 @@ const OPERATIONS = Object.freeze({
   intake_complete:'mark_intake_complete', food_add:'add_food_to_library',
   recipe_save:'save_recipe', plan_set:'set_meal_plan', plan_remove:'remove_plan_entry', plan_log:'log_plan_entry', food_add_checked:'add_checked_food', food_add_label:'add_label_food'
 });
-const RESTRICTED = new Set(['get_snapshot','get_agent_context','get_meal_history','get_meal_corrections','get_photo_meal_draft','get_photo_estimation_protocol','search_foods','list_meal_templates','export_nutrition_data','list_recipes','get_meal_plan','get_shopping_list']);
+const RESTRICTED = new Set(['get_snapshot','get_agent_context','get_carb_cycling_advice','get_meal_history','get_meal_corrections','get_photo_meal_draft','get_photo_estimation_protocol','search_foods','list_meal_templates','export_nutrition_data','list_recipes','get_meal_plan','get_shopping_list']);
 const clean = v=>Object.fromEntries(Object.entries(v).filter(([,x])=>x!==null&&x!==undefined));
 
 export function createAgentInterface({engine,household=null,usda=null,openFoodFacts=null}={}){
@@ -35,7 +35,8 @@ export function createAgentInterface({engine,household=null,usda=null,openFoodFa
    members:raw.members.map(m=>{
      const base={memberId:m.memberId,name:m.name,mode:m.mode,asOf:m.asOf};
      if(['daily','food','all'].includes(focus)&&m.nutrition){
-       base.nutrition={carbLevel:m.nutrition.carbLevel,training:m.nutrition.training,
+       base.nutrition={carbCyclingEnabled:!!m.nutrition.carbCyclingEnabled,
+         ...(m.nutrition.carbCyclingEnabled?{carbLevel:m.nutrition.carbLevel,training:m.nutrition.training}:{}),
          remaining:m.nutrition.remaining,targets:m.nutrition.targets};
      }
      if(['daily','health','all'].includes(focus)){

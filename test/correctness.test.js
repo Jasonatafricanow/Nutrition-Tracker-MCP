@@ -50,7 +50,7 @@ test('weighing is independent of unobserved glycogen estimate',()=>{
  const a=fn(200),b=fn(550);assert.equal(a.ewmaWeightKg,b.ewmaWeightKg);assert.equal(a.dewateredWeightKg,75);
 });
 test('low recovery signal reports risk but preserves training plan and supplements',()=>{
- const f=fixture('2026-10-14T07:00:00+08:00');try{assert.equal(f.e.buildSnapshot().today.carb_level,'high');const r=f.e.execute('log_morning_checkin',{hrvMs:40,hrvMetric:'RMSSD',rhrBpm:63,sleepHours:5});assert.equal(r.cnsStatus,'RECOVERY_FLAG');assert.equal(f.e.buildSnapshot().today.carb_level,'high');}finally{f.close();}
+ const f=fixture('2026-10-14T07:00:00+08:00');try{f.e.execute('update_weekly_schedule',{template:'hypertrophy_4day'});assert.equal(f.e.buildSnapshot().today.carb_level,'high');const r=f.e.execute('log_morning_checkin',{hrvMs:40,hrvMetric:'RMSSD',rhrBpm:63,sleepHours:5});assert.equal(r.cnsStatus,'RECOVERY_FLAG');assert.equal(f.e.buildSnapshot().today.carb_level,'high');}finally{f.close();}
 });
 test('SDNN does not borrow RMSSD baseline for an arbitrary readiness score',()=>{
  const f=fixture();try{f.e.execute('log_morning_checkin',{hrvMs:60,hrvMetric:'SDNN',rhrBpm:55,sleepHours:7});assert.equal(f.e.buildSnapshot().today.readiness_score,null);}finally{f.close();}
@@ -68,7 +68,7 @@ test('food edits clear day-complete status',()=>{
  const f=fixture();try{f.e.execute('mark_intake_complete',{});assert.equal(f.e.buildSnapshot().today.intake_complete,1);f.e.execute('log_meal_items',{mealSlot:'早餐',items:[{foodId:'f1',weightGrams:100}]});assert.equal(f.e.buildSnapshot().today.intake_complete,0);}finally{f.close();}
 });
 test('manual override renormalizes current weekly plan instead of silently changing weekly average',()=>{
- const f=fixture('2026-10-14T07:00:00+08:00');try{f.e.execute('set_day_context',{carbLevel:'low'});const s=f.e.buildSnapshot();const weekMean=s.effectiveWeekTargets.reduce((sum,d)=>sum+d.kcal,0)/7;
+ const f=fixture('2026-10-14T07:00:00+08:00');try{f.e.execute('update_weekly_schedule',{template:'hypertrophy_4day'});f.e.execute('set_day_context',{carbLevel:'low'});const s=f.e.buildSnapshot();const weekMean=s.effectiveWeekTargets.reduce((sum,d)=>sum+d.kcal,0)/7;
     assert.ok(Math.abs(weekMean-s.weeklyBase.kcal)<15,`changed week average ${weekMean} vs ${s.weeklyBase.kcal}`);
     assert.equal(s.effectiveWeekTargets[s.todayIndex].plan,'low');}finally{f.close();}
 });
