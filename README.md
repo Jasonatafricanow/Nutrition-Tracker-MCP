@@ -5,6 +5,7 @@
 ![Node.js](https://img.shields.io/badge/node-%E2%89%A522.13-339933?logo=node.js&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-2%20tools-555)
 [![M8ven Score](https://m8ven.ai/badge/mcp/jasonatafricanow/nutrition-tracker-mcp)](https://m8ven.ai/mcp/jasonatafricanow/nutrition-tracker-mcp?s=readme)
+[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-Official-0A66C2)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Jasonatafricanow%2Fnutrition-tracker-mcp/versions/latest)
 
 <!-- mcp-name: io.github.Jasonatafricanow/nutrition-tracker-mcp -->
 
