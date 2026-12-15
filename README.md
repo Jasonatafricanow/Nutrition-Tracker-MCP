@@ -6,7 +6,7 @@
 ![MCP](https://img.shields.io/badge/MCP-2%20tools-555)
 [![M8ven Score](https://m8ven.ai/badge/mcp/jasonatafricanow/nutrition-tracker-mcp)](https://m8ven.ai/mcp/jasonatafricanow/nutrition-tracker-mcp?s=readme)
 
-<!-- mcp-name: io.github.jasonatafricanow/nutrition-tracker-mcp -->
+<!-- mcp-name: io.github.Jasonatafricanow/nutrition-tracker-mcp -->
 
 A local-first, Agent-first nutrition and everyday health ledger for private personal or trusted household NAS use. The host Agent understands the conversation; Nutrition Tracker validates, records, corrects and summarizes data. No embedded LLM, no automatic diagnosis, and no requirement to track every gram.
 

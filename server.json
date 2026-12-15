@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.jasonatafricanow/nutrition-tracker-mcp",
+  "name": "io.github.Jasonatafricanow/nutrition-tracker-mcp",
   "title": "Nutrition Tracker MCP",
   "description": "Agent-first household nutrition ledger with traceable corrections and a local SQLite dashboard.",
   "version": "5.6.0",
