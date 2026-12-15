@@ -1,0 +1,56 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jasonatafricanow/nutrition-tracker-mcp",
+  "title": "Nutrition Tracker MCP",
+  "description": "Agent-first household nutrition ledger with traceable corrections and a local SQLite dashboard.",
+  "version": "5.6.0",
+  "repository": {
+    "url": "https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/jasonatafricanow/nutrition-tracker-mcp:5.6.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "node"
+        },
+        {
+          "type": "positional",
+          "value": "server.js"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "DB_PATH",
+          "description": "Path to SQLite database file (default: /data/nutrition.db)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "MCP_TOOL_SURFACE",
+          "description": "Tool surface: everyday (default, 2 tools), compact, or full",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "NUTRITION_EVERYDAY_PACKS",
+          "description": "Optional comma-separated everyday packs (plan,library,kitchen,meds,workouts,all)",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "FDC_API_KEY",
+          "description": "Optional USDA FoodData Central API key for external food lookups",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

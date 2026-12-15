@@ -62,10 +62,14 @@ test('a kitchen bot manages the shared fridge under its own name and cannot reac
   assert.deepEqual(botTools.find(t=>t.name==='nutrition_query').inputSchema.properties.view.enum,['foods','pantry','kitchen','menu','cookbook']);
   assert.deepEqual(botTools.find(t=>t.name==='nutrition_execute').inputSchema.properties.operation.enum,['food_add','pantry','menu','kitchen_pref','kitchen_recipe']);
   assert.ok(!botTools.some(t=>/medicine cabinet|photo_stage/.test(t.description)),'no member-record intents described to a kitchen bot');
+  for(const tool of botTools){
+   for(const hint of ['readOnlyHint','destructiveHint','idempotentHint','openWorldHint'])
+    assert.equal(typeof tool.annotations?.[hint],'boolean',`${tool.name}.${hint} must be boolean`);
+  }
   for(const view of ['meals','summary','meds','timeline','workouts'])
-   await assert.rejects(call(bot,'nutrition_query',{view,memberId:'gao'}),/Invalid enum value/,view);
-  await assert.rejects(call(bot,'nutrition_execute',{memberId:'gao',operation:'meal',args:{mealSlot:'午餐',items:[{name:'米饭',weightGrams:100,p:3,c:28,f:0}]}}),/Invalid enum value/);
-  await assert.rejects(call(bot,'nutrition_execute',{operation:'med',args:{name:'布洛芬',dose:'1片'}}),/Invalid enum value/);
+   await assert.rejects(call(bot,'nutrition_query',{view,memberId:'gao'}),/Invalid (?:enum value|option)/,view);
+  await assert.rejects(call(bot,'nutrition_execute',{memberId:'gao',operation:'meal',args:{mealSlot:'午餐',items:[{name:'米饭',weightGrams:100,p:3,c:28,f:0}]}}),/Invalid (?:enum value|option)/);
+  await assert.rejects(call(bot,'nutrition_execute',{operation:'med',args:{name:'布洛芬',dose:'1片'}}),/Invalid (?:enum value|option)/);
   await assert.rejects(call(bot,'nutrition_execute',{operation:'food_add',args:{name:'某菜',state:'raw',p:1,c:1,f:1,dataSource:'x'}}),/包装标签/);
   const resources=await bot.listResources().catch(()=>({resources:[]}));
   assert.ok(!resources.resources.some(r=>r.name==='snapshot'),'the owner snapshot is not for a kitchen bot');
