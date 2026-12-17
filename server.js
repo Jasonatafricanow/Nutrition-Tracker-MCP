@@ -554,15 +554,52 @@ function createMcpServer(client={name:'local',scope:'full'}) {
   }
 
   if (fullSurface) {
-  for (const [name, def] of Object.entries(TOOL_DEFS)) {
-    mcp.registerTool(name, { description: def.description, annotations: def.annotations, inputSchema: def.shape }, async (args) => {
-      try {
-        return { content: [{ type: "text", text: JSON.stringify(run(name, args, "MCP_AGENT"), null, 1) }] };
-      } catch (e) {
-        return { isError: true, content: [{ type: "text", text: e.message }] };
-      }
-    });
-  }
+  const engineTool = (name) => async (args) => {
+    try {
+      return { content: [{ type: "text", text: JSON.stringify(run(name, args, "MCP_AGENT"), null, 1) }] };
+    } catch (e) {
+      return { isError: true, content: [{ type: "text", text: e.message }] };
+    }
+  };
+  mcp.registerTool('get_photo_estimation_protocol', { description: TOOL_DEFS.get_photo_estimation_protocol.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.get_photo_estimation_protocol.shape }, engineTool('get_photo_estimation_protocol'));
+  mcp.registerTool('stage_photo_estimate', { description: TOOL_DEFS.stage_photo_estimate.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.stage_photo_estimate.shape }, engineTool('stage_photo_estimate'));
+  mcp.registerTool('prepare_photo_meal', { description: TOOL_DEFS.prepare_photo_meal.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.prepare_photo_meal.shape }, engineTool('prepare_photo_meal'));
+  mcp.registerTool('get_photo_meal_draft', { description: TOOL_DEFS.get_photo_meal_draft.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.get_photo_meal_draft.shape }, engineTool('get_photo_meal_draft'));
+  mcp.registerTool('confirm_photo_meal', { description: TOOL_DEFS.confirm_photo_meal.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.confirm_photo_meal.shape }, engineTool('confirm_photo_meal'));
+  mcp.registerTool('discard_photo_meal', { description: TOOL_DEFS.discard_photo_meal.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.discard_photo_meal.shape }, engineTool('discard_photo_meal'));
+  mcp.registerTool('get_agent_context', { description: TOOL_DEFS.get_agent_context.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.get_agent_context.shape }, engineTool('get_agent_context'));
+  mcp.registerTool('get_snapshot', { description: TOOL_DEFS.get_snapshot.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.get_snapshot.shape }, engineTool('get_snapshot'));
+  mcp.registerTool('set_profile', { description: TOOL_DEFS.set_profile.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.set_profile.shape }, engineTool('set_profile'));
+  mcp.registerTool('log_morning_checkin', { description: TOOL_DEFS.log_morning_checkin.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.log_morning_checkin.shape }, engineTool('log_morning_checkin'));
+  mcp.registerTool('calibrate_metabolic_tdee', { description: TOOL_DEFS.calibrate_metabolic_tdee.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.calibrate_metabolic_tdee.shape }, engineTool('calibrate_metabolic_tdee'));
+  mcp.registerTool('mark_intake_complete', { description: TOOL_DEFS.mark_intake_complete.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.mark_intake_complete.shape }, engineTool('mark_intake_complete'));
+  mcp.registerTool('get_carb_cycling_advice', { description: TOOL_DEFS.get_carb_cycling_advice.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.get_carb_cycling_advice.shape }, engineTool('get_carb_cycling_advice'));
+  mcp.registerTool('set_day_context', { description: TOOL_DEFS.set_day_context.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.set_day_context.shape }, engineTool('set_day_context'));
+  mcp.registerTool('update_weekly_schedule', { description: TOOL_DEFS.update_weekly_schedule.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.update_weekly_schedule.shape }, engineTool('update_weekly_schedule'));
+  mcp.registerTool('log_estimated_meal', { description: TOOL_DEFS.log_estimated_meal.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.log_estimated_meal.shape }, engineTool('log_estimated_meal'));
+  mcp.registerTool('log_meal_items', { description: TOOL_DEFS.log_meal_items.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.log_meal_items.shape }, engineTool('log_meal_items'));
+  mcp.registerTool('search_foods', { description: TOOL_DEFS.search_foods.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.search_foods.shape }, engineTool('search_foods'));
+  mcp.registerTool('get_meal_history', { description: TOOL_DEFS.get_meal_history.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.get_meal_history.shape }, engineTool('get_meal_history'));
+  mcp.registerTool('save_meal_template', { description: TOOL_DEFS.save_meal_template.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.save_meal_template.shape }, engineTool('save_meal_template'));
+  mcp.registerTool('list_meal_templates', { description: TOOL_DEFS.list_meal_templates.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.list_meal_templates.shape }, engineTool('list_meal_templates'));
+  mcp.registerTool('log_meal_template', { description: TOOL_DEFS.log_meal_template.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.log_meal_template.shape }, engineTool('log_meal_template'));
+  mcp.registerTool('export_nutrition_data', { description: TOOL_DEFS.export_nutrition_data.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.export_nutrition_data.shape }, engineTool('export_nutrition_data'));
+  mcp.registerTool('update_meal_item', { description: TOOL_DEFS.update_meal_item.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.update_meal_item.shape }, engineTool('update_meal_item'));
+  mcp.registerTool('correct_recent_meal', { description: TOOL_DEFS.correct_recent_meal.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.correct_recent_meal.shape }, engineTool('correct_recent_meal'));
+  mcp.registerTool('get_meal_corrections', { description: TOOL_DEFS.get_meal_corrections.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.get_meal_corrections.shape }, engineTool('get_meal_corrections'));
+  mcp.registerTool('delete_meal_item', { description: TOOL_DEFS.delete_meal_item.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.delete_meal_item.shape }, engineTool('delete_meal_item'));
+  mcp.registerTool('add_food_to_library', { description: TOOL_DEFS.add_food_to_library.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.add_food_to_library.shape }, engineTool('add_food_to_library'));
+  mcp.registerTool('save_recipe', { description: TOOL_DEFS.save_recipe.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.save_recipe.shape }, engineTool('save_recipe'));
+  mcp.registerTool('list_recipes', { description: TOOL_DEFS.list_recipes.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.list_recipes.shape }, engineTool('list_recipes'));
+  mcp.registerTool('set_meal_plan', { description: TOOL_DEFS.set_meal_plan.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }, inputSchema: TOOL_DEFS.set_meal_plan.shape }, engineTool('set_meal_plan'));
+  mcp.registerTool('remove_plan_entry', { description: TOOL_DEFS.remove_plan_entry.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.remove_plan_entry.shape }, engineTool('remove_plan_entry'));
+  mcp.registerTool('get_meal_plan', { description: TOOL_DEFS.get_meal_plan.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.get_meal_plan.shape }, engineTool('get_meal_plan'));
+  mcp.registerTool('get_shopping_list', { description: TOOL_DEFS.get_shopping_list.description, annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.get_shopping_list.shape }, engineTool('get_shopping_list'));
+  mcp.registerTool('log_plan_entry', { description: TOOL_DEFS.log_plan_entry.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.log_plan_entry.shape }, engineTool('log_plan_entry'));
+  mcp.registerTool('add_checked_food', { description: TOOL_DEFS.add_checked_food.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.add_checked_food.shape }, engineTool('add_checked_food'));
+  mcp.registerTool('add_label_food', { description: TOOL_DEFS.add_label_food.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.add_label_food.shape }, engineTool('add_label_food'));
+  mcp.registerTool('manage_supplement_plan', { description: TOOL_DEFS.manage_supplement_plan.description, annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.manage_supplement_plan.shape }, engineTool('manage_supplement_plan'));
+  mcp.registerTool('update_supplement_stack', { description: TOOL_DEFS.update_supplement_stack.description, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, inputSchema: TOOL_DEFS.update_supplement_stack.shape }, engineTool('update_supplement_stack'));
 
   if (household) {
     const call=(fn)=>async(args)=>{try {return {content:[{type:'text',text:JSON.stringify(fn(args))}]};}
