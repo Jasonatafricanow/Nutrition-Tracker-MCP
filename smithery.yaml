@@ -1,0 +1,37 @@
+# Smithery configuration file: https://smithery.ai/docs/config#smitheryyaml
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      DB_PATH:
+        type: string
+        title: "SQLite Database Path"
+        description: "Optional local path to the Nutrition Tracker SQLite ledger."
+      MCP_TOOL_SURFACE:
+        type: string
+        enum: ["everyday", "compact", "full"]
+        default: "everyday"
+        title: "MCP Tool Surface"
+        description: "everyday exposes 2 focused tools; compact and full expose migration/legacy surfaces."
+      NUTRITION_EVERYDAY_PACKS:
+        type: string
+        title: "Optional Everyday Packs"
+        description: "Optional comma-separated packs: plan, library, kitchen, meds, workouts, or all."
+      FDC_API_KEY:
+        type: string
+        title: "USDA FDC API Key"
+        description: "Optional USDA FoodData Central API key for read-only external food search."
+  commandFunction: |-
+    (config) => ({
+      command: "npx",
+      args: ["-y", "nutrition-tracker-mcp"],
+      env: {
+        ...(config.DB_PATH ? { DB_PATH: config.DB_PATH } : {}),
+        ...(config.MCP_TOOL_SURFACE ? { MCP_TOOL_SURFACE: config.MCP_TOOL_SURFACE } : {}),
+        ...(config.NUTRITION_EVERYDAY_PACKS ? { NUTRITION_EVERYDAY_PACKS: config.NUTRITION_EVERYDAY_PACKS } : {}),
+        ...(config.FDC_API_KEY ? { FDC_API_KEY: config.FDC_API_KEY } : {})
+      }
+    })
+exampleConfig:
+  MCP_TOOL_SURFACE: "everyday"

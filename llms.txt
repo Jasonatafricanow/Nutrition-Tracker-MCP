@@ -1,0 +1,23 @@
+# Nutrition Tracker MCP
+
+> Local-first, agent-first household nutrition and health ledger backed by SQLite, with traceable meal corrections, idempotent receipts, photo-estimate confirmation workflow, and a local dashboard.
+
+## Core Design
+
+- **Compact 2-tool default surface (`MCP_TOOL_SURFACE=everyday`)**: `nutrition_query` (focused read-only summaries, meals, local foods) and `nutrition_execute` (idempotent meal logging, revisions, health observations, staged photo confirmation). Optional packs (`plan`, `library`, `kitchen`, `meds`, `workouts`) opt in via `NUTRITION_EVERYDAY_PACKS`.
+- **Corrections, not silent overwrites**: Every edit preserves revision history and `requestId` idempotency; photo estimates are staged first and committed only after explicit user confirmation.
+- **Unknown stays unknown**: Missing measurement days are never zero-filled and never silently enter metabolic TDEE calibration.
+- **Zero-cloud SQLite + local dashboard**: Uses Node.js >=22.13 built-in `node:sqlite`, zero external DB required, local dashboard on `http://127.0.0.1:3456`.
+
+## Quickstart & Registry
+
+- Run via npx: `npx -y nutrition-tracker-mcp` (Node.js >=22.13)
+- Or from source: `npm ci && node server.js`
+- Official MCP Registry ID: `io.github.Jasonatafricanow/nutrition-tracker-mcp`
+- M8ven Trust Index: https://m8ven.ai/mcp/jasonatafricanow/nutrition-tracker-mcp
+- Glama Listing: https://glama.ai/mcp/servers/@Jasonatafricanow/Nutrition-Tracker-MCP
+
+## Documentation
+
+- [README](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/README.md)
+- [One-Page Architecture Map](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/ARCHITECTURE.md)

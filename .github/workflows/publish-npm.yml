@@ -1,0 +1,39 @@
+name: Publish to npm
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Ensure npm supports Trusted Publishing (OIDC)
+        run: npm install -g npm@latest
+
+      - name: Install dependencies, audit, and test
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm test
+
+      - name: Verify tarball contents
+        run: npm pack --dry-run
+
+      - name: Publish to npm with provenance (OIDC)
+        run: npm publish --provenance --access public
