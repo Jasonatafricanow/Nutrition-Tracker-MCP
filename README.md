@@ -1,11 +1,11 @@
 # Nutrition Tracker MCP
 
-[![CI](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Node.js](https://img.shields.io/badge/node-%E2%89%A522.13-339933?logo=node.js&logoColor=white)
-![MCP](https://img.shields.io/badge/MCP-2%20tools-555)
+[![GitHub Release](https://img.shields.io/github/v/release/Jasonatafricanow/Nutrition-Tracker-MCP?style=flat-square&color=0284C7)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/releases)
+[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-Official-0A66C2?style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Jasonatafricanow%2Fnutrition-tracker-mcp/versions/latest)
+[![Glama](https://img.shields.io/badge/Glama-Claimed%20%C2%B7%20License%20A-2563EB?style=flat-square)](https://glama.ai/mcp/servers/@Jasonatafricanow/Nutrition-Tracker-MCP)
 [![M8ven Score](https://m8ven.ai/badge/mcp/jasonatafricanow/nutrition-tracker-mcp)](https://m8ven.ai/mcp/jasonatafricanow/nutrition-tracker-mcp?s=readme)
-[![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-Official-0A66C2)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Jasonatafricanow%2Fnutrition-tracker-mcp/versions/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/Jasonatafricanow/Nutrition-Tracker-MCP/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-059669?style=flat-square)](LICENSE)
 
 <!-- mcp-name: io.github.Jasonatafricanow/nutrition-tracker-mcp -->
 
