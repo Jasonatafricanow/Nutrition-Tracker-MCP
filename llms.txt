@@ -11,8 +11,8 @@
 
 ## Quickstart & Registry
 
-- Run via npx: `npx -y nutrition-tracker-mcp` (Node.js >=22.13)
-- Or from source: `npm ci && node server.js`
+- Run via Docker (GHCR): `docker run --rm -i -v nutrition-data:/data ghcr.io/jasonatafricanow/nutrition-tracker-mcp:5.7.0`
+- Or from source (Node.js >=22.13): `git clone https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP.git && cd Nutrition-Tracker-MCP && npm ci && node server.js`
 - Official MCP Registry ID: `io.github.Jasonatafricanow/nutrition-tracker-mcp`
 - M8ven Trust Index: https://m8ven.ai/mcp/jasonatafricanow/nutrition-tracker-mcp
 - Glama Listing: https://glama.ai/mcp/servers/@Jasonatafricanow/Nutrition-Tracker-MCP

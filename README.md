@@ -49,21 +49,35 @@ The canonical parameter contract, examples, member rules and source/provenance b
 
 ## Start
 
-Requires Node.js 22.13+ and npm.
+Requires **Docker** (zero local Node setup) or **Node.js 22.13+** from source. Data persists locally in SQLite (`~/.nutrition-tracker-mcp/nutrition.db` by default; override with `NUTRITION_HOME` or `DB_PATH`).
 
-Run directly with `npx` (or global install) — data persists in `~/.nutrition-tracker-mcp/nutrition.db` by default (override with `NUTRITION_HOME` or `DB_PATH`):
+**Option 1 — Run the published GHCR container (fastest):**
 
 ~~~sh
-npx nutrition-tracker-mcp --help
-npx nutrition-tracker-mcp --version
-npx nutrition-tracker-mcp
+docker run --rm -i -v nutrition-data:/data \
+  ghcr.io/jasonatafricanow/nutrition-tracker-mcp:5.7.0
 ~~~
 
-Or run from a local checkout:
+**Option 2 — Run from source (Node.js 22.13+):**
 
 ~~~sh
+git clone https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP.git
+cd Nutrition-Tracker-MCP
 npm ci
-npm start
+npm start    # dashboard at http://127.0.0.1:3456; MCP hosts run `node server.js` over stdio
+~~~
+
+Wire into **Claude Desktop**, **Cursor**, **Claude Code**, or **Gemini CLI**:
+
+~~~json
+{
+  "mcpServers": {
+    "nutrition-tracker": {
+      "command": "docker",
+      "args": ["run", "--rm", "-i", "-v", "nutrition-data:/data", "ghcr.io/jasonatafricanow/nutrition-tracker-mcp:5.7.0"]
+    }
+  }
+}
 ~~~
 
 The local Dashboard and health probe (`GET /api/health`) are available at `http://127.0.0.1:3456` by default. A host Agent using local stdio starts `nutrition-tracker-mcp` (or `node server.js`) as an MCP server. The Dashboard is secondary to conversation-based input.
@@ -123,10 +137,17 @@ Contract and regression tests cover the default MCP tool catalog, the optional c
 
 This is a self-hosted self-observation product, not clinical advice.
 
-## Companion Suite (Full-Stack Deployment)
+## Local-First Personal Agent Stack
 
-This repository is part of a modular 7-repository personal agent suite (enabled in the stack via `--profile health`). Each component runs standalone, or together via the public Docker Compose stack in [Agent-WorkBench](https://github.com/Jasonatafricanow/Agent-WorkBench) (`deploy/compose.stack.yaml`):
+Nutrition Tracker MCP runs standalone or composes with three companion local-first MCP servers (full Docker Compose stack in [Agent-WorkBench](https://github.com/Jasonatafricanow/Agent-WorkBench)):
 
-- **Core stack**: [Agent-WorkBench](https://github.com/Jasonatafricanow/Agent-WorkBench) (task SQL authority, dashboard, outbox dispatcher, companion daemon) · [Mind-Runtime](https://github.com/Jasonatafricanow/Mind-Runtime) (wake intent & proactive ledger) · [MR-Mem](https://github.com/Jasonatafricanow/MR-Mem) (semantic memory & MCP)
-- **Insights profile (`--profile insights`)**: [facetide-mcp](https://github.com/Jasonatafricanow/facetide-mcp) · [Atlas](https://github.com/Jasonatafricanow/Atlas)
-- **Health profile (`--profile health`)**: [Statebar-mcp](https://github.com/Jasonatafricanow/Statebar-mcp) · **[Nutrition-Tracker-MCP](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP)**
+| Server | Role | Install / Registry |
+| --- | --- | --- |
+| **[Nutrition-Tracker-MCP](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP)** | Agent-first household SQLite nutrition & health ledger | [GHCR Container](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP#start) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Jasonatafricanow%2Fnutrition-tracker-mcp/versions/latest) |
+| **[MR-Mem](https://github.com/Jasonatafricanow/MR-Mem)** | Long-term source-backed semantic memory | [PyPI](https://pypi.org/project/mr-mem/) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Jasonatafricanow%2Fmr-mem/versions/latest) |
+| **[Statebar-mcp](https://github.com/Jasonatafricanow/Statebar-mcp)** | Short-lived current state (deterministic reconciler + sleep-aligned biological day) | [PyPI](https://pypi.org/project/statebar-mcp/) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Jasonatafricanow%2Fstatebar-mcp/versions/latest) |
+| **[facetide-mcp](https://github.com/Jasonatafricanow/facetide-mcp)** | Evidence-backed periodic reflection (3-tool loop + 4-view workbench) | [PyPI](https://pypi.org/project/facetide-mcp/) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Jasonatafricanow%2Ffacetide-mcp/versions/latest) |
+
+---
+
+*If traceable, local-first nutrition logging beats noisy calorie apps for you, consider giving the repo a ⭐.*

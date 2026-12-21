@@ -23,4 +23,7 @@ test('package.json, package-lock.json, and server.json versions stay in sync', (
       `OCI tag ${entry.identifier} must match package version ${pkg.version}`,
     );
   }
+
+  const geminiExt = JSON.parse(readFileSync(resolve(ROOT, 'gemini-extension.json'), 'utf8'));
+  assert.equal(geminiExt.version, pkg.version);
 });

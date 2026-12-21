@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "nutrition-tracker": {
+      "command": "docker",
+      "args": [
+        "run",
+        "--rm",
+        "-i",
+        "-v",
+        "nutrition-data:/data",
+        "ghcr.io/jasonatafricanow/nutrition-tracker-mcp:5.7.0"
+      ]
+    }
+  }
+}
