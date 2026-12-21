@@ -5,61 +5,126 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>今日 · Nutrition Tracker MCP</title>
   <style>
-/* 面板底座 v1 · 方向 B「仪表台」设计令牌
-   统一定义颜色变量、字体与字号阶梯、圆角间距以及可选顶部导航栏（.pb-hub）。
-   颜色只表示含义：accent=可点/进行中，warn=在等/要注意，ok=好转/完成，bad=出错/变差；
-   涨跌另用 mkt-up(红)/mkt-down(绿)，和状态色分开。 */
+/* 面板底座 v1 · 可选顶部导航栏（.pb-hub）令牌保留，确保多面板融合一致 */
 :root{
-  --pb-bg:#F3F4F5;--pb-panel:#FFFFFF;--pb-field:#FFFFFF;--pb-hover:#EEF0F2;
-  --pb-ink:#16191D;--pb-muted:#5B636E;--pb-line:#DFE2E6;
-  --pb-accent:#1F6FEB;--pb-accent-ink:#FFFFFF;--pb-accent-soft:#E8F0FE;
-  --pb-warn:#B35900;--pb-ok:#1A7F37;--pb-bad:#C62828;
+  --pb-bg:#F6F4EF;--pb-panel:#FFFFFF;--pb-field:#FAF8F4;--pb-hover:#F1EDE4;
+  --pb-ink:#1B1917;--pb-muted:#635E56;--pb-line:#E6E0D5;
+  --pb-accent:#2B6E68;--pb-accent-ink:#FFFFFF;--pb-accent-soft:rgba(43,110,104,.10);
+  --pb-warn:#B86B19;--pb-ok:#2F7A4D;--pb-bad:#C43E2B;
   --pb-mkt-up:#D1242F;--pb-mkt-down:#1A7F37;
   --pb-hub-bg:#16191D;--pb-hub-ink:#E9ECEF;--pb-hub-on:#2B3138;
-  --pb-font:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --pb-font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",system-ui,-apple-system,sans-serif;
   --pb-mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,"SF Mono",Menlo,monospace;
   --pb-fs-xs:12px;--pb-fs-sm:13px;--pb-fs:14px;--pb-fs-md:16px;--pb-fs-lg:20px;--pb-fs-xl:28px;
-  --pb-r:6px;--pb-r-lg:8px;--pb-gap:16px;
+  --pb-r:8px;--pb-r-lg:14px;--pb-gap:20px;
 }
-@media (prefers-color-scheme:dark){:root{
-  --pb-bg:#111315;--pb-panel:#1A1D21;--pb-field:#14171A;--pb-hover:#23272C;
-  --pb-ink:#E6E9EC;--pb-muted:#9AA3AE;--pb-line:#2D3238;
-  --pb-accent:#4C8DFF;--pb-accent-ink:#0B1220;--pb-accent-soft:#1A2740;
-  --pb-warn:#E8A15A;--pb-ok:#5BC27A;--pb-bad:#F07070;
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --pb-bg:#111214;--pb-panel:#191B1F;--pb-field:#1F2228;--pb-hover:#252930;
+  --pb-ink:#F2EFE9;--pb-muted:#A5A096;--pb-line:#2A2E36;
+  --pb-accent:#5EC4BA;--pb-accent-ink:#0B1413;--pb-accent-soft:rgba(94,196,186,.14);
+  --pb-warn:#E8A852;--pb-ok:#5BC783;--pb-bad:#F07260;
   --pb-mkt-up:#F26B6B;--pb-mkt-down:#4CC07A;
   --pb-hub-bg:#0B0D0F;--pb-hub-ink:#E6E9EC;--pb-hub-on:#23272C;
 }}
-.pb-hub{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:2px;height:40px;padding:0 16px;
+.pb-hub{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:2px;height:42px;padding:0 16px;
   background:var(--pb-hub-bg);color:var(--pb-hub-ink);font:400 var(--pb-fs) var(--pb-font);overflow-x:auto;scrollbar-width:none}
 .pb-hub[hidden]{display:none}
 .pb-hub::-webkit-scrollbar{display:none}
 .pb-hub b{font-weight:600;margin-right:12px;white-space:nowrap}
-.pb-hub a{color:inherit!important;text-decoration:none!important;border:0!important;padding:5px 10px;border-radius:var(--pb-r);opacity:.7;white-space:nowrap}
+.pb-hub a{color:inherit!important;text-decoration:none!important;border:0!important;padding:5px 10px;border-radius:var(--pb-r);opacity:.72;white-space:nowrap;transition:opacity .15s,background .15s}
 .pb-hub a:hover{opacity:1;background:var(--pb-hub-on)}
 .pb-hub a[aria-current]{opacity:1;background:var(--pb-hub-on);font-weight:600}
 .pb-hub a:focus-visible{outline:2px solid var(--pb-accent);outline-offset:1px}
-.pb-num{font-family:var(--pb-mono);font-variant-numeric:tabular-nums}
+.pb-num{font-variant-numeric:tabular-nums}
 @media (max-width:480px){.pb-hub{padding:0 4px}.pb-hub b{display:none}.pb-hub a{padding:5px 6px}}
 
+    /* 观察窗 v2 · Warm Editorial Health Studio（零外链字体，离线即用） */
     :root {
-      /* 面板底座 v1（方向 B「仪表台」，2026-11-22），取自 panel-base.css */
-      --paper: #F3F4F5; --paper-2: #EEF0F2; --ink: #16191D; --ink-2: #5B636E; --rule: #DFE2E6;
-      --accent: #C62828; --lv-high: #B35900; --lv-med: #5B636E; --lv-low: #1A7F37;
-      --serif: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      --display: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, "SF Mono", Menlo, monospace;
-      --sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --paper: #F6F4EF;
+      --surface: #FFFFFF;
+      --paper-2: #F1EDE4;
+      --paper-3: #E9E3D7;
+      --ink: #1B1917;
+      --ink-2: #635E56;
+      --muted: #635E56;
+      --rule: #E6E0D5;
+      --rule-strong: #CFC7B8;
+      --accent: #C43E2B;
+      --accent-soft: rgba(196, 62, 43, .09);
+      --brand: #2B6E68;
+      --brand-soft: rgba(43, 110, 104, .10);
+      --lv-high: #B86B19;
+      --lv-high-soft: rgba(184, 107, 25, .11);
+      --lv-med: #5E5A52;
+      --lv-med-soft: rgba(94, 90, 82, .10);
+      --lv-low: #2F7A4D;
+      --lv-low-soft: rgba(47, 122, 77, .11);
+      --macro-p: #2B6E68;
+      --macro-c: #B86B19;
+      --macro-f: #8D5368;
+      --shadow-sm: 0 1px 2px rgba(24, 20, 16, .04);
+      --shadow-card: 0 1px 2px rgba(24, 20, 16, .04), 0 8px 24px -14px rgba(24, 20, 16, .08);
+      --radius: 14px;
+      --radius-sm: 8px;
+      --serif: "PingFang SC", "Noto Serif SC", "Songti SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      --display: "SF Pro Display", "Segoe UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+      --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, -apple-system, sans-serif;
       color-scheme: light;
     }
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --paper: #111315; --paper-2: #23272C; --ink: #E6E9EC; --ink-2: #9AA3AE; --rule: #2D3238;
-        --accent: #F07070; --lv-high: #E8A15A; --lv-med: #9AA3AE; --lv-low: #5BC27A;
+        --paper: #111214;
+        --surface: #191B1F;
+        --paper-2: #21242A;
+        --paper-3: #2A2E36;
+        --ink: #F2EFE9;
+        --ink-2: #A5A096;
+        --muted: #A5A096;
+        --rule: #2A2E36;
+        --rule-strong: #3B404B;
+        --accent: #F07260;
+        --accent-soft: rgba(240, 114, 96, .14);
+        --brand: #5EC4BA;
+        --brand-soft: rgba(94, 196, 186, .14);
+        --lv-high: #E8A852;
+        --lv-high-soft: rgba(232, 168, 82, .15);
+        --lv-med: #A8A39A;
+        --lv-med-soft: rgba(168, 163, 154, .14);
+        --lv-low: #5BC783;
+        --lv-low-soft: rgba(91, 199, 131, .14);
+        --macro-p: #5EC4BA;
+        --macro-c: #E8A852;
+        --macro-f: #D48FA7;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, .24);
+        --shadow-card: 0 1px 2px rgba(0, 0, 0, .28), 0 10px 28px -14px rgba(0, 0, 0, .55);
         color-scheme: dark;
       }
     }
     :root[data-theme="dark"] {
-      --paper: #111315; --paper-2: #23272C; --ink: #E6E9EC; --ink-2: #9AA3AE; --rule: #2D3238;
-      --accent: #F07070; --lv-high: #E8A15A; --lv-med: #9AA3AE; --lv-low: #5BC27A;
+      --paper: #111214;
+      --surface: #191B1F;
+      --paper-2: #21242A;
+      --paper-3: #2A2E36;
+      --ink: #F2EFE9;
+      --ink-2: #A5A096;
+      --muted: #A5A096;
+      --rule: #2A2E36;
+      --rule-strong: #3B404B;
+      --accent: #F07260;
+      --accent-soft: rgba(240, 114, 96, .14);
+      --brand: #5EC4BA;
+      --brand-soft: rgba(94, 196, 186, .14);
+      --lv-high: #E8A852;
+      --lv-high-soft: rgba(232, 168, 82, .15);
+      --lv-med: #A8A39A;
+      --lv-med-soft: rgba(168, 163, 154, .14);
+      --lv-low: #5BC783;
+      --lv-low-soft: rgba(91, 199, 131, .14);
+      --macro-p: #5EC4BA;
+      --macro-c: #E8A852;
+      --macro-f: #D48FA7;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .24);
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, .28), 0 10px 28px -14px rgba(0, 0, 0, .55);
       color-scheme: dark;
     }
 
@@ -70,11 +135,27 @@
       font: 400 14px/1.6 var(--sans); font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 40px; }
-    @media (max-width: 720px) { .wrap { padding: 0 16px; } }
-    .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 40px; }
-    .c7 { grid-column: span 7; } .c5 { grid-column: span 5; } .c12 { grid-column: span 12; }
-    @media (max-width: 960px) { .grid { display: block; } .grid > .c5, .grid > .c7 + .c7 { margin-top: 40px; } .grid > .c5:first-child { margin-top: 0; } }
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 0 28px; }
+    @media (max-width: 720px) { .wrap { padding: 0 14px; } }
+
+    .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; align-items: start; }
+    .grid.equal { align-items: stretch; }
+    .c7 { grid-column: span 7; min-width: 0; } .c5 { grid-column: span 5; min-width: 0; } .c12 { grid-column: span 12; min-width: 0; }
+    @media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } .c7, .c5, .c12 { grid-column: 1 / -1; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-card);
+      min-width: 0;
+    }
+    .grid.equal > .card { display: flex; flex-direction: column; }
+    .grid.equal > .card .hero-band { margin: auto 0; }
+    @media (max-width: 720px) { .card { padding: 18px 16px; border-radius: 12px; } }
+
+    .scroll-x { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
     .scroll-x table { min-width: 560px; }
     .scroll-x td, .scroll-x th { white-space: nowrap; }
 
@@ -82,208 +163,429 @@
     .small { font-size: 12px; }
     .num { font-family: var(--display); font-variant-numeric: lining-nums tabular-nums; }
     button, input, select { font: inherit; color: inherit; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-    /* 刊头 */
-    .masthead { padding: 32px 0 16px; border-bottom: 2px solid var(--ink); }
-    .masthead-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
-    .dateline { font: 600 34px/1.1 var(--serif); letter-spacing: 0.01em; }
-    .dateline em { font: 400 20px var(--display); color: var(--ink-2); margin-left: 12px; letter-spacing: 0; }
-    .level-word { font: 700 34px/1.1 var(--serif); }
-    .level-word small { font: 500 14px var(--sans); color: var(--ink-2); margin-left: 8px; }
-    .meta { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--ink-2); }
-    .meta b { color: var(--ink); font-weight: 600; }
-    .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--lv-low); margin-right: 6px; vertical-align: 1px; }
-    .dot.off { background: var(--accent); }
-    .ticker { padding: 8px 0; border-bottom: 1px solid var(--rule); font-size: 12px; color: var(--ink-2); display: flex; gap: 16px; min-width: 0; }
-    .ticker span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
-    .notice { margin-top: 16px; padding: 8px 12px; border-left: 2px solid var(--accent); font-size: 12px; }
+    :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
     .hidden { display: none !important; }
 
+    /* 刊头 */
+    .masthead { padding: 24px 0 14px; }
+    .masthead-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .dateline-group { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .dateline { font: 700 28px/1.15 var(--sans); letter-spacing: -0.02em; }
+    .dateline em { font: 400 15px var(--display); font-style: normal; color: var(--ink-2); margin-left: 10px; }
+    .masthead-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .level-word {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--rule);
+      box-shadow: var(--shadow-sm);
+      font: 600 15px/1.2 var(--sans);
+    }
+    .level-word small { font: 500 12px var(--sans); color: var(--ink-2); padding-left: 6px; border-left: 1px solid var(--rule); }
+    .level-word.has-high { background: var(--lv-high-soft); border-color: transparent; }
+    .level-word.has-low { background: var(--lv-low-soft); border-color: transparent; }
+
+    .pill-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid var(--rule); background: var(--surface); color: var(--ink-2);
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 500;
+      cursor: pointer; min-height: 32px; transition: background .15s, color .15s, border-color .15s;
+    }
+    .pill-btn:hover { background: var(--paper-2); color: var(--ink); border-color: var(--rule-strong); }
+
+    .meta {
+      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+      margin-top: 14px; font-size: 12px; color: var(--ink-2);
+    }
+    .meta-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--rule);
+    }
+    .meta-chip b { color: var(--ink); font-weight: 600; font-family: var(--display); }
+    .dot {
+      display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--lv-low); box-shadow: 0 0 0 3px var(--lv-low-soft);
+    }
+    .dot.off { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .demo-pill {
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent); font-weight: 600;
+    }
+
+    .ticker {
+      margin: 4px 0 18px; padding: 9px 14px;
+      background: var(--surface); border: 1px solid var(--rule); border-radius: 10px;
+      font-size: 12px; color: var(--ink-2);
+      display: flex; align-items: center; gap: 10px; min-width: 0;
+    }
+    .ticker-time {
+      flex: none; padding: 1px 7px; border-radius: 6px;
+      background: var(--paper-2); color: var(--ink-2);
+      font-family: var(--display); font-weight: 500;
+    }
+    .ticker span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+
+    .notice {
+      margin: 0 0 18px; padding: 12px 16px;
+      background: var(--accent-soft); border: 1px solid rgba(196, 62, 43, .22);
+      border-left: 3px solid var(--accent); border-radius: 10px;
+      font-size: 13px; color: var(--ink);
+    }
+
     /* 分区 */
-    section { padding: 40px 0 8px; }
-    .sec-head { border-top: 1px solid var(--ink); padding-top: 12px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-    .sec-head h2 { margin: 0; font: 600 22px/1.3 var(--serif); }
-    .sec-head h2 i { font: 400 16px var(--display); color: var(--ink-2); margin-right: 10px; }
+    section { padding: 0 0 20px; }
+    .sec-head {
+      padding-bottom: 14px; margin-bottom: 18px;
+      border-bottom: 1px solid var(--rule);
+      display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    }
+    .sec-head h2 { margin: 0; font: 600 17px/1.3 var(--sans); display: inline-flex; align-items: center; gap: 8px; letter-spacing: -0.01em; }
+    .sec-head h2 i {
+      font: 600 11px/1 var(--display); font-style: normal;
+      color: var(--ink-2); background: var(--paper-2);
+      padding: 4px 7px; border-radius: 6px; letter-spacing: 0.02em;
+    }
     .sec-head .aside { font-size: 12px; color: var(--ink-2); }
 
-    /* 主数字 */
-    .hero-num { font: 300 112px/0.95 var(--display); letter-spacing: -0.03em; font-variation-settings: "opsz" 144; }
+    /* i. 主数字 + 热量环 */
+    .hero-band {
+      display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+      padding: 6px 0 20px;
+    }
+    .hero-left { min-width: 0; flex: 1 1 240px; }
+    .hero-eyebrow { font-size: 12px; font-weight: 500; color: var(--ink-2); margin-bottom: 4px; }
+    .hero-num { font: 350 76px/0.96 var(--display); letter-spacing: -0.04em; color: var(--ink); }
     .hero-num.over { color: var(--accent); }
-    .hero-cap { margin: 12px 0 32px; font-size: 16px; color: var(--ink-2); }
-    .hero-cap b { color: var(--ink); font-weight: 600; }
-    @media (max-width: 720px) { .hero-num { font-size: 72px; } }
+    .hero-cap { margin: 12px 0 0; font-size: 13px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+    .hero-cap b { color: var(--ink); font-weight: 600; font-family: var(--display); }
+    @media (max-width: 720px) { .hero-num { font-size: 56px; } }
 
-    .macro { display: grid; grid-template-columns: 72px 1fr auto; align-items: baseline; column-gap: 16px; padding: 14px 0 0; }
-    .macro .name { font-family: var(--serif); font-weight: 500; }
-    .macro .val { font: 500 22px var(--display); }
-    .macro .val small { font: 400 14px var(--sans); color: var(--ink-2); }
-    .macro .rem { grid-column: 3; font-size: 12px; color: var(--ink-2); text-align: right; }
-    .bar { grid-column: 1 / -1; height: 2px; background: var(--rule); margin-top: 10px; position: relative; }
-    .bar i { position: absolute; inset: 0 auto 0 0; background: var(--ink); transition: width .5s cubic-bezier(.22,1,.36,1); }
-    .bar.over i { background: var(--accent); }
+    .ring-wrap { position: relative; width: 112px; height: 112px; flex: none; display: grid; place-items: center; }
+    .ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring-track { fill: none; stroke: var(--paper-2); stroke-width: 8; }
+    .ring-fill { fill: none; stroke: var(--brand); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset .6s cubic-bezier(.22,1,.36,1), stroke .2s; }
+    .ring-fill.over { stroke: var(--accent); }
+    .ring-center { position: absolute; text-align: center; line-height: 1.15; }
+    .ring-pct { font: 600 22px var(--display); color: var(--ink); display: block; }
+    .ring-sub { font-size: 11px; color: var(--ink-2); }
 
-    /* 身体状态 */
-    .ready { display: flex; align-items: baseline; gap: 16px; }
-    .ready .num { font-size: 72px; font-weight: 300; line-height: 1; }
-    .ready .state { font: 700 16px var(--serif); }
-    .state.ok { color: var(--lv-low); } .state.caution { color: var(--lv-high); } .state.alert { color: var(--accent); }
-    .kv { display: grid; grid-template-columns: repeat(3, 1fr); margin: 24px 0; border-top: 1px solid var(--rule); }
-    .kv div { padding: 12px 0; border-bottom: 1px solid var(--rule); }
-    .kv dt { font-size: 12px; color: var(--ink-2); }
-    .kv dd { margin: 0; font: 500 22px var(--display); }
-    .kv dd small { font: 400 12px var(--sans); color: var(--ink-2); margin-left: 4px; }
-    .advice { font: 400 16px/1.75 var(--serif); margin: 0 0 8px; }
-    .focus { font-size: 12px; color: var(--ink-2); margin-bottom: 24px; }
+    .macros-grid { display: flex; flex-direction: column; gap: 18px; border-top: 1px solid var(--rule); padding-top: 20px; }
+    .macro { display: grid; grid-template-columns: 74px 1fr auto; align-items: baseline; column-gap: 12px; }
+    .macro .name { font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; gap: 7px; }
+    .macro .m-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+    .macro.m-p .m-dot { background: var(--macro-p); }
+    .macro.m-c .m-dot { background: var(--macro-c); }
+    .macro.m-f .m-dot { background: var(--macro-f); }
+    .macro .val { font: 600 18px var(--display); }
+    .macro .val small { font: 400 12px var(--sans); color: var(--ink-2); }
+    .macro .rem {
+      grid-column: 3; font-size: 12px; font-weight: 500;
+      color: var(--ink-2); background: var(--paper-2);
+      padding: 2px 8px; border-radius: 999px; text-align: right;
+    }
+    .macro .rem.alert { background: var(--accent-soft); color: var(--accent); }
+    .bar { grid-column: 1 / -1; height: 7px; border-radius: 999px; background: var(--paper-2); margin-top: 8px; position: relative; overflow: hidden; }
+    .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--ink); transition: width .55s cubic-bezier(.22,1,.36,1); }
+    .macro.m-p .bar i { background: var(--macro-p); }
+    .macro.m-c .bar i { background: var(--macro-c); }
+    .macro.m-f .bar i { background: var(--macro-f); }
+    .bar.over i { background: var(--accent) !important; }
 
-    .seg { display: inline-flex; border: 1px solid var(--ink); border-radius: 2px; overflow: hidden; }
-    .seg button { border: 0; background: transparent; padding: 8px 18px; cursor: pointer; min-height: 36px; }
-    .seg button + button { border-left: 1px solid var(--ink); }
-    .seg button:hover { background: var(--paper-2); }
-    .seg button.on { background: var(--ink); color: var(--paper); }
+    /* ii. 身体状态 + 准备度环 */
+    .ready-band { display: flex; align-items: center; gap: 18px; margin-bottom: 18px; }
+    .ready-ring { position: relative; width: 86px; height: 86px; flex: none; display: grid; place-items: center; }
+    .ready-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ready-ring .ring-track { stroke-width: 7; }
+    .ready-ring .ring-fill { stroke-width: 7; stroke: var(--ink-2); }
+    .ready-ring .ring-fill.ok { stroke: var(--lv-low); }
+    .ready-ring .ring-fill.caution { stroke: var(--lv-high); }
+    .ready-ring .ring-fill.alert { stroke: var(--accent); }
+    .ready-ring .num { position: absolute; font: 600 28px/1 var(--display); color: var(--ink); }
+    .ready-info { min-width: 0; flex: 1; }
+    .ready-state-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 11px; border-radius: 999px;
+      font: 600 13px var(--sans);
+      background: var(--paper-2); color: var(--ink-2);
+    }
+    .ready-state-pill.ok { background: var(--lv-low-soft); color: var(--lv-low); }
+    .ready-state-pill.caution { background: var(--lv-high-soft); color: var(--lv-high); }
+    .ready-state-pill.alert { background: var(--accent-soft); color: var(--accent); }
+
+    .kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+    .kv div {
+      padding: 11px 12px; border-radius: 10px;
+      background: var(--paper-2); border: 1px solid transparent;
+    }
+    .kv dt { font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kv dd { margin: 4px 0 0; font: 600 19px/1.15 var(--display); color: var(--ink); }
+    .kv dd small { font: 400 11px var(--sans); color: var(--ink-2); margin-left: 3px; }
+
+    .advice-box {
+      padding: 12px 14px; border-radius: 10px;
+      background: var(--paper-2); border-left: 3px solid var(--brand);
+      margin-bottom: 16px;
+    }
+    .advice-box:empty { display: none; }
+    .advice { font: 400 13.5px/1.65 var(--sans); color: var(--ink); margin: 0; }
+    .focus { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+    .focus:empty { display: none; }
+
+    .seg {
+      display: inline-flex; padding: 3px; gap: 3px;
+      background: var(--paper-2); border: 1px solid var(--rule); border-radius: 10px;
+    }
+    .seg button {
+      border: 0; background: transparent; color: var(--ink-2);
+      padding: 7px 16px; border-radius: 7px; cursor: pointer; min-height: 34px;
+      font-weight: 500; font-size: 13px; transition: background .15s, color .15s, box-shadow .15s;
+    }
+    .seg button:hover { color: var(--ink); }
+    .seg button.on { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-sm); }
 
     /* 表格 */
     table { width: 100%; border-collapse: collapse; }
-    th { text-align: left; font-weight: 500; font-size: 12px; color: var(--ink-2); padding: 8px 8px 8px 0; border-bottom: 1px solid var(--ink); }
-    td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+    th {
+      text-align: left; font-weight: 500; font-size: 11.5px; color: var(--ink-2);
+      padding: 8px 8px 9px 6px; border-bottom: 1px solid var(--rule-strong);
+    }
+    td { padding: 10px 8px 10px 6px; border-bottom: 1px solid var(--rule); vertical-align: middle; font-size: 13px; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover td { background: var(--paper-2); }
     th.r, td.r { text-align: right; }
-    tr.today td { background: linear-gradient(var(--paper-2), var(--paper-2)); }
-    .scroll-x { overflow-x: auto; }
-    .tag { font-family: var(--serif); font-weight: 500; }
+    tr.today td { background: var(--accent-soft); }
+    tr.today td:first-child { font-weight: 600; color: var(--accent); }
+
+    .slot-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px;
+      background: var(--paper-2); color: var(--ink-2); font-size: 11.5px; font-weight: 500;
+    }
+    .tag { font-weight: 600; }
+    .lv-pill {
+      display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px;
+      border-radius: 6px; font-size: 11.5px; font-weight: 600;
+      background: var(--paper-2); color: var(--ink-2);
+    }
+    .lv-pill.lv-high { background: var(--lv-high-soft); color: var(--lv-high); }
+    .lv-pill.lv-medium { background: var(--lv-med-soft); color: var(--lv-med); }
+    .lv-pill.lv-low { background: var(--lv-low-soft); color: var(--lv-low); }
     .lv-high { color: var(--lv-high); } .lv-medium { color: var(--lv-med); } .lv-low { color: var(--lv-low); } .lv-standard { color: var(--ink-2); }
     .alert { color: var(--accent); }
-    .linkbtn { border: 0; background: none; color: var(--ink-2); cursor: pointer; padding: 6px 0; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); }
-    .linkbtn:hover { color: var(--accent); text-decoration-color: currentColor; }
 
-    /* 表单 */
-    .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
-    .field input, .field select { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 2px; padding: 8px 10px; font-size: 14px; color: var(--ink); min-height: 38px; width: 100%; }
-    .field input:focus, .field select:focus { border-color: var(--ink); outline: none; }
-    .btn { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 2px; padding: 8px 18px; min-height: 38px; cursor: pointer; font-weight: 500; }
-    .btn:hover { background: var(--accent); border-color: var(--accent); }
-    .btn.ghost { background: transparent; color: var(--ink); }
+    .linkbtn {
+      border: 0; background: none; color: var(--ink-2); cursor: pointer;
+      padding: 4px 6px; min-height: 28px; border-radius: 6px; font-size: 12px;
+      text-decoration: none; transition: background .15s, color .15s;
+    }
+    .linkbtn:hover { color: var(--accent); background: var(--accent-soft); }
+
+    /* 表单与按钮 */
+    .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 500; color: var(--ink-2); min-width: 0; }
+    .field input, .field select {
+      background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--radius-sm);
+      padding: 7px 10px; font-size: 13.5px; color: var(--ink); height: 38px; min-height: 38px; width: 100%; min-width: 0;
+      transition: border-color .15s, background .15s;
+    }
+    .field select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .field input:focus, .field select:focus { border-color: var(--brand); background: var(--surface); outline: none; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: 1px solid var(--ink); background: var(--ink); color: var(--surface);
+      border-radius: var(--radius-sm); padding: 8px 16px; min-height: 38px;
+      cursor: pointer; font-weight: 500; font-size: 13px;
+      transition: background .15s, border-color .15s, opacity .15s, transform .1s;
+    }
+    .btn:hover { background: var(--brand); border-color: var(--brand); color: #FFFFFF; }
+    .btn:active { transform: translateY(1px); }
+    .btn.ghost { background: transparent; color: var(--ink); border-color: var(--rule-strong); }
     .btn.ghost:hover { background: var(--paper-2); color: var(--ink); border-color: var(--ink); }
-    .btn:disabled { opacity: .4; cursor: not-allowed; background: var(--ink); border-color: var(--ink); }
-    .form-row { display: grid; gap: 12px; align-items: end; }
-    .meal-form { grid-template-columns: 1fr 2.4fr 1fr auto; margin-bottom: 8px; }
-    .food-form { grid-template-columns: 2fr 1fr 1fr 1fr auto; margin: 4px 0 16px; }
-    .checkin-form { grid-template-columns: repeat(5, minmax(0, 1fr)) auto; margin: 4px 0 16px; }
+    .btn.soft { background: var(--paper-2); color: var(--ink); border-color: transparent; }
+    .btn.soft:hover { background: var(--paper-3); border-color: var(--rule-strong); color: var(--ink); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; background: var(--paper-2); color: var(--ink-2); border-color: var(--rule); transform: none; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+    .meal-toolbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      margin: 12px 0 14px; padding: 10px 12px;
+      background: var(--paper-2); border-radius: 10px;
+    }
+    .meal-toolbar .btn { min-height: 32px; padding: 5px 12px; font-size: 12.5px; }
+
+    .form-row { display: grid; gap: 10px; align-items: end; }
+    .meal-form { grid-template-columns: 0.9fr 2.4fr 0.85fr auto; }
+    .food-form { grid-template-columns: 2fr 1fr 1fr 1fr auto; margin: 10px 0 4px; }
+    .checkin-form { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 0 4px; }
     .profile-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .span2 { grid-column: span 2; }
     @media (max-width: 720px) {
       .meal-form, .food-form, .checkin-form, .profile-grid { grid-template-columns: 1fr 1fr; }
       .meal-form .wide, .food-form .field:first-child { grid-column: 1 / -1; }
-      .dateline em { display: block; margin: 4px 0 0; font-size: 16px; }
-      .dateline, .level-word { font-size: 26px; }
+      .dateline em { display: block; margin: 4px 0 0; font-size: 13px; }
+      .dateline { font-size: 22px; }
       .kv { grid-template-columns: repeat(2, 1fr); }
       .journal div { grid-template-columns: 1fr; gap: 2px; }
     }
-    details > summary { cursor: pointer; font-size: 12px; color: var(--ink-2); padding: 8px 0; list-style: none; }
-    details > summary::before { content: "+ "; }
-    details[open] > summary::before { content: "− "; }
+
+    details.panel-fold {
+      margin: 10px 0; padding: 2px 14px;
+      border: 1px solid var(--rule); border-radius: 10px; background: var(--paper);
+    }
+    details.panel-fold[open] { padding-bottom: 14px; }
+    details > summary {
+      cursor: pointer; font-size: 12.5px; font-weight: 500; color: var(--ink-2);
+      padding: 10px 0; list-style: none; display: flex; align-items: center; gap: 6px;
+    }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary::before { content: "▸"; font-size: 11px; transition: transform .15s; display: inline-block; }
+    details[open] > summary::before { transform: rotate(90deg); }
     details > summary:hover { color: var(--ink); }
 
     /* 低门槛视图只调整展示，不改变专业数据和计划 */
     body.everyday-view .advanced-only { display: none !important; }
-    /* 补剂 */
-    .supp-row { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--rule); }
-    .supp-row:first-child { border-top: 1px solid var(--rule); }
-    .supp { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 12px 0; border: 0; background: none; text-align: left; cursor: pointer; }
-    .supp-actions { display: flex; gap: 6px; flex: none; font-size: 12px; }
+
+    /* iv. 补剂 */
+    .supp-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 4px 8px; margin: 0 -8px; border-radius: 10px;
+      border-bottom: 1px solid var(--rule); transition: background .15s;
+    }
+    .supp-row:last-child { border-bottom: 0; }
+    .supp-row:hover { background: var(--paper-2); }
+    .supp { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 9px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+    .supp-actions { display: flex; gap: 2px; flex: none; font-size: 12px; }
     .supp-form { grid-template-columns: 1.5fr 1fr 1fr auto; margin: 8px 0 4px; }
     @media (max-width: 720px) { .supp-form { grid-template-columns: 1fr 1fr; } }
-    .supp:hover .box { border-color: var(--ink); }
-    .box { width: 18px; height: 18px; border: 1.5px solid var(--ink-2); border-radius: 2px; flex: none; display: grid; place-items: center; }
-    .supp.done .box { background: var(--ink); border-color: var(--ink); }
-    .supp.done .box::after { content: ""; width: 5px; height: 9px; border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
+    .supp:hover .box { border-color: var(--brand); }
+    .box {
+      width: 20px; height: 20px; border: 1.5px solid var(--rule-strong); border-radius: 6px;
+      flex: none; display: grid; place-items: center; background: var(--surface);
+      transition: background .15s, border-color .15s;
+    }
+    .supp.done .box { background: var(--lv-low); border-color: var(--lv-low); }
+    .supp.done .box::after { content: ""; width: 5px; height: 9px; border: solid #FFFFFF; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
     .supp .s-name { flex: 1; min-width: 0; }
-    .supp .s-name b { font-weight: 500; }
-    .supp.done .s-name b { text-decoration: line-through; text-decoration-color: var(--ink-2); }
-    .supp.muted { cursor: default; opacity: .45; }
+    .supp .s-name b { font-weight: 600; font-size: 13.5px; }
+    .supp.done .s-name b { text-decoration: line-through; text-decoration-color: var(--ink-2); color: var(--ink-2); }
+    .supp.muted { cursor: default; opacity: .48; }
+    .mini-pill {
+      display: inline-block; padding: 1px 6px; border-radius: 999px;
+      background: var(--brand-soft); color: var(--brand); font-size: 11px; font-weight: 500;
+    }
 
-    /* 周计划 */
-    .week { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-    .day { border: 0; background: none; text-align: left; padding: 12px 10px 14px; cursor: pointer; border-left: 1px solid var(--rule); position: relative; min-width: 0; }
-    .day:first-child { border-left: 0; padding-left: 0; }
-    .day:hover { background: var(--paper-2); }
-    .day .d { font-size: 12px; color: var(--ink-2); }
+    /* v. 周计划 */
+    .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+    .day {
+      border: 1px solid var(--rule); background: var(--paper); border-radius: 10px;
+      text-align: left; padding: 12px; cursor: pointer; position: relative; min-width: 0;
+      transition: transform .15s, border-color .15s, background .15s, box-shadow .15s;
+    }
+    .day:hover { background: var(--surface); border-color: var(--rule-strong); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+    .day .d { font-size: 11.5px; color: var(--ink-2); }
+    .day.is-today { background: var(--accent-soft); border-color: rgba(196, 62, 43, .35); }
     .day.is-today .d { color: var(--accent); font-weight: 600; }
-    .day.is-today::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: var(--accent); }
-    .day .lv { font: 700 18px var(--serif); margin: 2px 0; }
-    .day .f { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .day .k { font-size: 12px; color: var(--ink-2); }
-    @media (max-width: 720px) { .week { grid-template-columns: repeat(4, 1fr); } .day:nth-child(5) { border-left: 0; padding-left: 0; } .day:nth-child(n+5) { border-top: 1px solid var(--rule); } }
-    .chart { margin-top: 24px; }
+    .day .lv { font: 700 18px var(--sans); margin: 4px 0 2px; }
+    .day .f { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+    .day .k { font-size: 11.5px; color: var(--ink-2); margin-top: 4px; font-family: var(--display); }
+    @media (max-width: 820px) { .week { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .week { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .chart { margin-top: 20px; padding: 16px; border-radius: 10px; background: var(--paper); border: 1px solid var(--rule); }
     .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
-    .legend { display: flex; gap: 24px; font-size: 12px; color: var(--ink-2); margin-top: 8px; flex-wrap: wrap; }
-    .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--ink); vertical-align: 4px; margin-right: 6px; }
+    .legend { display: flex; gap: 20px; font-size: 12px; color: var(--ink-2); margin-top: 10px; flex-wrap: wrap; align-items: center; }
+    .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--brand); vertical-align: 4px; margin-right: 6px; }
     .legend i.dash { border-top-style: dashed; border-color: var(--ink-2); }
 
-    /* 校准 */
-    .figs { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--rule); margin-bottom: 24px; }
-    .figs div { padding: 12px 0; border-bottom: 1px solid var(--rule); }
-    .figs div:nth-child(odd) { padding-right: 16px; }
-    .figs dt { font-size: 12px; color: var(--ink-2); }
-    .figs dd { margin: 2px 0 0; font: 500 26px var(--display); }
-    .figs dd small { font: 400 12px var(--sans); color: var(--ink-2); display: block; }
-    .note { font: 400 15px/1.75 var(--serif); margin: 0 0 24px; }
+    /* vi. 校准 */
+    .figs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 16px; }
+    .figs div { padding: 12px 14px; border-radius: 10px; background: var(--paper-2); }
+    .figs dt { font-size: 11.5px; color: var(--ink-2); }
+    .figs dd { margin: 4px 0 0; font: 600 22px/1.15 var(--display); color: var(--ink); }
+    .figs dd small { font: 400 11.5px var(--sans); color: var(--ink-2); display: block; margin-top: 3px; }
+    .note { font: 400 13.5px/1.7 var(--sans); color: var(--ink-2); margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--paper); border: 1px solid var(--rule); }
+    .note:empty { display: none; }
 
-    /* 日志 */
-    .journal { max-height: 360px; overflow-y: auto; border-top: 1px solid var(--rule); }
-    .journal div { padding: 10px 0; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 96px 1fr; gap: 12px; font-size: 12px; }
-    .journal time { color: var(--ink-2); }
-    .journal p { margin: 0; font-size: 14px; }
-    .journal small { color: var(--ink-2); }
+    /* ix. 日志 */
+    .journal { max-height: 360px; overflow-y: auto; }
+    .journal div { padding: 10px 4px; border-bottom: 1px solid var(--rule); display: grid; grid-template-columns: 92px 1fr; gap: 12px; font-size: 12px; }
+    .journal div:last-child { border-bottom: 0; }
+    .journal time { color: var(--ink-2); font-family: var(--display); }
+    .journal p { margin: 0; font-size: 13px; color: var(--ink); }
+    .journal small { color: var(--ink-2); font-size: 11.5px; }
 
-    .ratio { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 12px; font-size: 14px; }
-    .ratio input[type=range] { accent-color: var(--ink); width: 100%; }
+    .ratio { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 12px; font-size: 13px; margin: 6px 0; }
+    .ratio input[type=range] { accent-color: var(--brand); width: 100%; }
     .presets { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
 
-    footer { margin-top: 64px; padding: 16px 0 48px; border-top: 2px solid var(--ink); font-size: 12px; color: var(--ink-2); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-left: 3px solid var(--accent); font-size: 14px; max-width: calc(100vw - 32px); z-index: 10; }
+    footer {
+      margin-top: 28px; padding: 18px 0 40px; border-top: 1px solid var(--rule);
+      font-size: 12px; color: var(--ink-2); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      background: var(--ink); color: var(--surface);
+      padding: 10px 18px; border-radius: 10px; border-left: 3px solid var(--brand);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .24);
+      font-size: 13.5px; max-width: calc(100vw - 32px); z-index: 20;
+    }
 
-    .household-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:12px; }
-    .pantry-alert { margin:0 0 14px; padding:12px 14px; border:1px solid var(--rule); border-left:3px solid var(--lv-high); border-radius:6px; background:var(--paper-2); font-size:12px; }
-    .pantry-alert.has-expired { border-left-color:var(--accent); }
-    .pantry-alert-head { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
-    .pantry-alert-head b { font-size:13px; }
-    .pantry-alert-list { display:flex; flex-direction:column; gap:4px; }
-    .pantry-alert-row { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; padding-top:4px; border-top:1px dotted var(--rule); }
-    .pantry-alert-row .exp { color:var(--accent); font-weight:500; }
-    .pantry-alert-row .soon { color:var(--lv-high); font-weight:500; }
-    .pantry-alert-row .linkbtn { padding:1px 0; min-height:22px; font-size:12px; margin-left:6px; }
-    .household-card { border:1px solid var(--rule); border-radius:8px; padding:14px 16px; background:var(--paper); }
-    .household-card h3 { margin:0 0 10px; font-size:15px; }
-    .household-card .mini { display:flex; flex-wrap:wrap; gap:7px 12px; font-size:12px; line-height:1.7; }
-    .household-card .mini span { color:var(--muted); }
-    .household-card p { font-size:12px; margin:10px 0 0; }
-    .stock-cards { margin-top:12px; }
-    .stock-list { font-size:12px; line-height:1.7; }
-    .stock-list > div:not(.sub), .stock-list .sub > div { display:flex; justify-content:space-between; gap:10px; }
-    .stock-list > div:not(.sub) > span:last-child, .stock-list .sub > div > span:last-child { white-space:nowrap; }
-    .stock-list .exp { color:var(--accent); } .stock-list .soon { color:var(--lv-high); }
-    .stock-list .sub { margin-top:8px; padding-top:6px; border-top:1px solid var(--rule); }
-    .stock-list .tiny { font-size:11px; }
-    .stock-list .linkbtn { padding:2px 0; min-height:24px; font-size:12px; margin-left:6px; }
-    .stock-list > div.pantry-row, .stock-list .pantry-group > div.pantry-row { display:block; padding:2px 0 4px; border-bottom:1px dotted var(--rule); }
-    .pantry-group { margin:2px 0 8px; }
-    .pantry-group > summary { cursor:pointer; padding:4px 0; border-bottom:1px solid var(--rule); list-style-position:inside; }
-    .pantry-group > summary b { font-weight:600; }
-    .stock-list .pantry-row > div { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
-    .stock-list .pantry-row > div:first-child > span:last-child { white-space:nowrap; }
-    @media (min-width:700px) { .household-card.wide { grid-column:span 2; } }
-    .pantry-add { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-    .pantry-add input, .pantry-add select { flex:1 1 90px; min-width:0; font:inherit; padding:6px 8px; border:1px solid var(--rule); border-radius:4px; background:var(--paper); color:var(--ink); }
-    .pantry-add .btn { padding:6px 12px; min-height:32px; font-size:12px; }
-    .stock-list details summary { cursor:pointer; }
-    .stock-list details.recipe { border-bottom:1px solid var(--rule); padding:4px 0; }
-    .stock-list details.recipe summary { display:flex; justify-content:space-between; gap:10px; list-style:none; }
-    .stock-list details.recipe ol { margin:4px 0; padding-left:18px; }
-    .stock-list .sub details > div { display:flex; justify-content:space-between; gap:10px; }
+    /* 家庭概览与厨房库存 */
+    .household-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 14px; }
+    .pantry-alert {
+      margin: 0 0 16px; padding: 14px 16px;
+      border: 1px solid rgba(184, 107, 25, .28); border-left: 4px solid var(--lv-high);
+      border-radius: 12px; background: var(--lv-high-soft); font-size: 12.5px;
+    }
+    .pantry-alert.has-expired { border-color: rgba(196, 62, 43, .28); border-left-color: var(--accent); background: var(--accent-soft); }
+    .pantry-alert-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .pantry-alert-head b { font-size: 13.5px; color: var(--ink); }
+    .pantry-alert-list { display: flex; flex-direction: column; gap: 6px; }
+    .pantry-alert-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-top: 6px; border-top: 1px dashed var(--rule-strong); }
+    .pantry-alert-row .exp { color: var(--accent); font-weight: 600; }
+    .pantry-alert-row .soon { color: var(--lv-high); font-weight: 600; }
+    .pantry-alert-row .linkbtn { padding: 2px 6px; min-height: 24px; font-size: 12px; margin-left: 4px; }
+
+    .household-card {
+      border: 1px solid var(--rule); border-radius: 12px; padding: 16px 18px;
+      background: var(--paper); transition: border-color .15s;
+    }
+    .household-card:hover { border-color: var(--rule-strong); }
+    .household-card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .household-card h3 small { font-size: 11.5px; font-weight: 500; color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule); padding: 1px 8px; border-radius: 999px; }
+    .household-card .mini { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; line-height: 1.7; }
+    .household-card .mini span { color: var(--muted); }
+    .household-card p { font-size: 12px; margin: 10px 0 0; }
+    .stock-cards { margin-top: 14px; }
+    .stock-list { font-size: 12.5px; line-height: 1.7; }
+    .stock-list > div:not(.sub), .stock-list .sub > div { display: flex; justify-content: space-between; gap: 10px; }
+    .stock-list > div:not(.sub) > span:last-child, .stock-list .sub > div > span:last-child { white-space: nowrap; }
+    .stock-list .exp { color: var(--accent); font-weight: 600; } .stock-list .soon { color: var(--lv-high); font-weight: 600; }
+    .stock-list .sub { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--rule); }
+    .stock-list .tiny { font-size: 11px; }
+    .stock-list .linkbtn { padding: 2px 5px; min-height: 24px; font-size: 11.5px; margin-left: 2px; }
+    .stock-list > div.pantry-row, .stock-list .pantry-group > div.pantry-row { display: block; padding: 5px 0 6px; border-bottom: 1px dotted var(--rule); }
+    .pantry-group { margin: 2px 0 8px; }
+    .pantry-group > summary { cursor: pointer; padding: 5px 0; border-bottom: 1px solid var(--rule); }
+    .pantry-group > summary b { font-weight: 600; color: var(--ink); }
+    .stock-list .pantry-row > div { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+    .stock-list .pantry-row > div:first-child > span:last-child { white-space: nowrap; }
+    @media (min-width: 700px) { .household-card.wide { grid-column: span 2; } }
+    .pantry-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pantry-add input, .pantry-add select {
+      flex: 1 1 90px; min-width: 0; font: inherit; padding: 6px 9px;
+      border: 1px solid var(--rule); border-radius: 7px; background: var(--surface); color: var(--ink);
+    }
+    .pantry-add .btn { padding: 6px 12px; min-height: 32px; font-size: 12px; }
+    .stock-list details.recipe { border-bottom: 1px solid var(--rule); padding: 4px 0; }
+    .stock-list details.recipe summary { display: flex; justify-content: space-between; gap: 10px; list-style: none; }
+    .stock-list details.recipe ol { margin: 4px 0; padding-left: 18px; }
+    .stock-list .sub details > div { display: flex; justify-content: space-between; gap: 10px; }
+
     /* 首屏错落渐入 */
-    .reveal { animation: rise .6s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+    .reveal { animation: rise .5s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--i, 0) * 50ms); }
     @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-    @media (prefers-reduced-motion: reduce) { .reveal { animation: none; } .bar i { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .reveal { animation: none; } .bar i, .ring-fill { transition: none; } }
   </style>
 </head>
 <body>
@@ -291,55 +593,93 @@
   <div class="wrap">
     <header class="masthead reveal" style="--i:0">
       <div class="masthead-row">
-        <div class="dateline" id="dateline">—</div>
-        <div class="level-word" id="level-word">—</div>
+        <div class="dateline-group">
+          <div class="dateline" id="dateline">—</div>
+        </div>
+        <div class="masthead-right">
+          <div class="level-word" id="level-word">—</div>
+          <button type="button" class="pill-btn" id="view-mode-toggle" onclick="toggleViewMode()" aria-pressed="false">切换到日常视图</button>
+          <button type="button" class="pill-btn" id="theme-toggle" onclick="toggleTheme()" aria-label="切换浅色/深色主题">深色</button>
+        </div>
       </div>
       <div class="meta">
-        <span><span class="dot off" id="conn-dot"></span><span id="conn-text">连接中</span></span>
-        <span>校准 TDEE <b id="m-tdee">—</b> <span id="m-tdee-diff"></span></span>
-        <span>今日消耗目标 <b id="m-target-tdee">—</b></span>
-        <span>体重 <b id="m-scale">—</b> · 趋势 <b id="m-ewma">—</b></span>
-        <span id="m-demo" class="hidden alert">演示数据</span>
-        <span><button type="button" class="linkbtn" id="view-mode-toggle" onclick="toggleViewMode()" aria-pressed="false">切换到日常视图</button></span>
+        <span class="meta-chip"><span class="dot off" id="conn-dot"></span><span id="conn-text">连接中</span></span>
+        <span class="meta-chip">校准 TDEE <b id="m-tdee">—</b> <span id="m-tdee-diff"></span></span>
+        <span class="meta-chip">今日消耗目标 <b id="m-target-tdee">—</b></span>
+        <span class="meta-chip">体重 <b id="m-scale">—</b> · 趋势 <b id="m-ewma">—</b></span>
+        <span id="m-demo" class="hidden demo-pill">演示数据</span>
       </div>
     </header>
-    <div class="ticker reveal" style="--i:1"><span id="evt-time">—</span><span id="evt-summary">等待数据</span></div>
+
+    <div class="ticker reveal" style="--i:1"><span class="ticker-time" id="evt-time">—</span><span id="evt-summary">等待数据</span></div>
     <div id="offline" class="notice hidden">与服务端断开，正在重连。断开期间数据不会更新，操作也不会执行。</div>
 
     <!-- 家庭概览：只读，不替代各人的 Agent 交互 -->
-    <section id="household-panel" class="reveal hidden" style="margin:20px 0 28px">
-      <div class="sec-head"><h2>家庭概览</h2><span class="aside">数据来自家庭 NAS · 冰箱和菜谱可在这里改</span></div>
-      <div id="pantry-alert-banner" class="pantry-alert hidden"></div>
-      <div id="household-cards" class="household-cards"></div>
-      <div id="stock-cards" class="household-cards stock-cards"></div>
+    <section id="household-panel" class="reveal hidden">
+      <div class="card">
+        <div class="sec-head"><h2>家庭概览</h2><span class="aside">数据来自家庭 NAS · 冰箱和菜谱可在这里改</span></div>
+        <div id="pantry-alert-banner" class="pantry-alert hidden"></div>
+        <div id="household-cards" class="household-cards"></div>
+        <div id="stock-cards" class="household-cards stock-cards"></div>
+      </div>
     </section>
 
-    <!-- 今日 -->
-    <section class="grid">
-      <div class="c7 reveal" style="--i:2">
+    <!-- 今日：配额 + 身体状态 -->
+    <section class="grid equal">
+      <div class="c7 card reveal" style="--i:2">
         <div class="sec-head"><h2><i>i.</i>今日配额</h2><span class="aside" id="quota-base"></span></div>
-        <div class="hero-num num" id="hero-num">—</div>
-        <div class="hero-cap" id="hero-cap"></div>
-        <div id="macros"></div>
+        <div class="hero-band">
+          <div class="hero-left">
+            <div class="hero-eyebrow" id="hero-eyebrow">今日剩余热量（千卡）</div>
+            <div class="hero-num num" id="hero-num">—</div>
+            <div class="hero-cap" id="hero-cap"></div>
+          </div>
+          <div class="ring-wrap" aria-hidden="true">
+            <svg viewBox="0 0 100 100">
+              <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+              <circle class="ring-fill" id="kcal-ring" cx="50" cy="50" r="42" stroke-dasharray="263.89" stroke-dashoffset="263.89"></circle>
+            </svg>
+            <div class="ring-center">
+              <span class="ring-pct" id="kcal-pct">0%</span>
+              <span class="ring-sub">已摄入</span>
+            </div>
+          </div>
+        </div>
+        <div id="macros" class="macros-grid"></div>
       </div>
-      <div class="c5 reveal" style="--i:3">
+
+      <div class="c5 card reveal" style="--i:3">
         <div class="sec-head"><h2><i>ii.</i>身体状态</h2><span class="aside" id="sync-aside"></span></div>
-        <div class="ready"><span class="num" id="ready-num">—</span><span class="state" id="ready-state"></span></div>
+        <div class="ready-band">
+          <div class="ready-ring">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+              <circle class="ring-fill" id="ready-ring" cx="50" cy="50" r="42" stroke-dasharray="263.89" stroke-dashoffset="263.89"></circle>
+            </svg>
+            <span class="num" id="ready-num">—</span>
+          </div>
+          <div class="ready-info">
+            <span class="ready-state-pill" id="ready-state">今日尚未打卡</span>
+            <div class="small muted" style="margin-top:6px">基于 HRV、静息心率与睡眠恢复度综合评估</div>
+          </div>
+        </div>
         <dl class="kv" id="kv"></dl>
-        <p class="advice" id="advice"></p>
-        <div class="focus" id="focus"></div>
+        <div class="advice-box" id="advice-box">
+          <p class="advice" id="advice"></p>
+          <div class="focus" id="focus"></div>
+        </div>
         <div id="carb-seg" class="seg advanced-only" role="group" aria-label="切换今日档位">
           <button data-level="high" onclick="setLevel('high')">高碳</button>
           <button data-level="medium" onclick="setLevel('medium')">中碳</button>
           <button data-level="low" onclick="setLevel('low')">低碳</button>
         </div>
-        <div id="carb-optin-hint" class="small muted hidden advanced-only" style="margin-top:8px">碳水循环与训练分化默认关闭，以下方「参考算法与建议」按需开启。</div>
+        <div id="carb-optin-hint" class="small muted hidden advanced-only" style="margin-top:8px">碳水循环与训练分化默认关闭，可在下方「可选算法与建议」按需开启。</div>
       </div>
     </section>
 
     <!-- 膳食 + 补剂 -->
     <section class="grid">
-      <div class="c7 reveal" style="--i:4">
+      <div class="c7 card reveal" style="--i:4">
         <div class="sec-head"><h2><i>iii.</i>今日膳食</h2><span class="aside" id="meal-count"></span></div>
         <form id="meal-form" class="form-row meal-form">
           <label class="field">餐次<select name="slot" id="meal-slot"></select></label>
@@ -347,9 +687,12 @@
           <label class="field">克重<input name="weight" type="number" value="100" min="1" step="any" inputmode="decimal"></label>
           <button class="btn">记录</button>
         </form>
-          <button class="btn" onclick="dispatch('mark_intake_complete',{complete:true})">今日饮食已记录完整</button>
+        <div class="meal-toolbar">
+          <span class="small muted">全天三餐都记齐后，标记完整以便纳入代谢校准</span>
+          <button type="button" class="btn ghost" onclick="dispatch('mark_intake_complete',{complete:true})">今日饮食已记录完整</button>
+        </div>
 
-        <details>
+        <details class="panel-fold">
           <summary>食材库里没有？按每 100g 营养新增</summary>
           <form id="food-form" class="form-row food-form">
             <label class="field">名称<input name="name" required placeholder="全麦贝果"></label>
@@ -359,18 +702,19 @@
             <button class="btn ghost">存入</button>
           </form>
         </details>
-        <div class="scroll-x">
+        <div class="scroll-x" style="margin-top:12px">
           <table>
             <thead><tr><th>餐次</th><th>内容</th><th class="r">克重</th><th class="r">蛋白</th><th class="r">碳水</th><th class="r">脂肪</th><th class="r">千卡</th><th></th></tr></thead>
             <tbody id="meal-tbody"></tbody>
           </table>
         </div>
       </div>
-      <div class="c5 reveal" style="--i:5">
+
+      <div class="c5 card reveal" style="--i:5">
         <div class="sec-head"><h2><i>iv.</i>个人补给</h2><span class="aside" id="supp-count"></span></div>
         <div id="supp-list"></div>
         <div id="supp-cabinet-import" class="presets" style="margin-top:10px"></div>
-        <details style="margin-top:8px">
+        <details class="panel-fold" style="margin-top:12px">
           <summary>添加补给项</summary>
           <form id="supp-form" class="form-row supp-form">
             <label class="field">名称<input name="name" required maxlength="80" placeholder="如 维生素B族"></label>
@@ -384,42 +728,47 @@
 
     <!-- 本周 / 可选算法与建议 -->
     <section class="reveal advanced-only" style="--i:6">
-      <div class="sec-head">
-        <h2 id="week-title"><i>v.</i>碳水循环与训练建议（可选算法）</h2>
-        <span class="aside" id="week-aside"></span>
-      </div>
-      <div id="week-active">
-        <div class="week" id="week"></div>
-        <div class="chart">
-          <div id="chart"></div>
-          <div class="legend">
-            <span><i class="dash"></i>情景体重（非临床预测）</span>
-            <span><i></i>情景能量收支轨迹</span>
-            <span id="chart-end"></span>
+      <div class="card">
+        <div class="sec-head">
+          <h2 id="week-title"><i>v.</i>碳水循环与训练建议（可选算法）</h2>
+          <span class="aside" id="week-aside"></span>
+        </div>
+        <div id="week-active">
+          <div class="week" id="week"></div>
+          <div class="chart">
+            <div id="chart"></div>
+            <div class="legend">
+              <span><i class="dash"></i>情景体重（非临床预测）</span>
+              <span><i></i>情景能量收支轨迹</span>
+              <span id="chart-end"></span>
+            </div>
           </div>
         </div>
-      </div>
-      <div id="week-advisory" class="hidden">
-        <p class="small muted" id="advisory-note" style="margin:0 0 12px"></p>
-        <div id="advisory-levels" class="kv" style="margin:12px 0"></div>
-        <div class="presets" id="advisory-actions">
-          <button type="button" class="btn ghost" onclick="applyTrainingTemplate('hypertrophy_4day')">启用四分化碳水循环（2高/2中/3低）</button>
-          <button type="button" class="btn ghost" onclick="applyTrainingTemplate('balanced_3day')">启用三练轻度碳水循环（1高/2中/4低）</button>
+        <div id="week-advisory" class="hidden">
+          <p class="small muted" id="advisory-note" style="margin:0 0 12px"></p>
+          <div id="advisory-levels" class="kv" style="margin:12px 0"></div>
+          <div class="presets" id="advisory-actions">
+            <button type="button" class="btn ghost" onclick="applyTrainingTemplate('hypertrophy_4day')">启用四分化碳水循环（2高/2中/3低）</button>
+            <button type="button" class="btn ghost" onclick="applyTrainingTemplate('balanced_3day')">启用三练轻度碳水循环（1高/2中/4低）</button>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- 校准 + 账本 -->
     <section class="grid">
-      <div class="c5 reveal advanced-only" style="--i:7">
+      <div class="c5 card reveal advanced-only" style="--i:7">
         <div class="sec-head"><h2><i>vi.</i>代谢校准</h2><span class="aside">阻尼 0.35 · 单步 ±120</span></div>
         <dl class="figs" id="figs"></dl>
         <p class="note" id="cal-note"></p>
-        <button class="btn" id="confirm-cal-btn" onclick="applyCalibration()">确认写入校准估计</button>
-        <button class="btn" id="cal-btn" onclick="calibrate()">预览 TDEE 校准建议（不自动写入）</button>
-        <div id="cal-history" style="margin-top:24px"></div>
+        <div class="btn-row">
+          <button class="btn ghost" id="cal-btn" onclick="calibrate()">预览校准建议</button>
+          <button class="btn" id="confirm-cal-btn" onclick="applyCalibration()">确认写入校准估计</button>
+        </div>
+        <div id="cal-history" style="margin-top:20px"></div>
       </div>
-      <div class="c7 reveal" style="--i:8">
+
+      <div class="c7 card reveal" style="--i:8">
         <div class="sec-head"><h2><i>vii.</i>近两周账本</h2><span class="aside">实测体重 → EWMA 趋势（不扣假设糖原水）</span></div>
         <div class="scroll-x">
           <table>
@@ -432,10 +781,10 @@
 
     <!-- 设置 + 日志 -->
     <section class="grid">
-      <div class="c7 reveal" style="--i:9">
+      <div class="c7 card reveal" style="--i:9">
         <div class="sec-head"><h2><i>viii.</i>设置</h2><span class="aside" id="pf-summary"></span></div>
 
-        <details>
+        <details class="panel-fold">
           <summary>晨起打卡（体重与恢复指标，均可选）</summary>
           <form id="checkin-form" class="form-row checkin-form">
             <label class="field">空腹体重 kg<input name="scaleWeightKg" type="number" step="0.01"></label>
@@ -444,13 +793,13 @@
             <label class="field">静息心率<input name="rhrBpm" type="number"></label>
             <label class="field">睡眠 h<input name="sleepHours" type="number" step="0.1"></label>
             <label class="field">深睡 %<input name="deepSleepPct" type="number"></label>
-            <button class="btn">提交</button>
+            <div style="grid-column:1/-1;margin-top:4px"><button class="btn">提交打卡</button></div>
           </form>
         </details>
 
-        <details id="pf-details" class="advanced-only">
+        <details id="pf-details" class="panel-fold advanced-only">
           <summary>档案、阶段目标与供能比</summary>
-          <form id="profile-form" style="margin: 4px 0 16px">
+          <form id="profile-form" style="margin: 10px 0 4px">
             <div class="form-row profile-grid">
               <label class="field">性别<select name="gender"><option value="male">男</option><option value="female">女</option></select></label>
               <label class="field">年龄<input name="age" type="number" min="10" max="100"></label>
@@ -487,13 +836,14 @@
               <label class="ratio"><span>脂肪 <b id="rv-f"></b>%</span><input name="ratioF" type="range" min="10" max="70" step="5" oninput="onRatio('f')"></label>
             </div>
             <div style="margin-top: 16px; display:flex; gap: 16px; align-items:center; flex-wrap: wrap">
-              <button class="btn">保存</button>
+              <button class="btn">保存档案</button>
               <span class="small muted" id="pf-dirty"></span>
             </div>
           </form>
         </details>
       </div>
-      <div class="c5 reveal advanced-only" style="--i:10">
+
+      <div class="c5 card reveal advanced-only" style="--i:10">
         <div class="sec-head"><h2><i>ix.</i>调用日志</h2></div>
         <div class="journal" id="journal"></div>
       </div>
@@ -509,6 +859,24 @@
 
   <script>
     const LV = { standard: "日常均衡", high: "高碳日", medium: "中碳日", low: "低碳日" };
+    // Theme toggle (light/dark) with localStorage persistence
+    function currentTheme() {
+      const saved = (() => { try { return localStorage.getItem('nutrition.theme'); } catch { return null; } })();
+      if (saved === 'dark' || saved === 'light') return saved;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    function applyTheme(t) {
+      if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+      const btn = document.getElementById('theme-toggle');
+      if (btn) btn.textContent = t === 'dark' ? '浅色' : '深色';
+    }
+    function toggleTheme() {
+      const next = currentTheme() === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('nutrition.theme', next); } catch {}
+      applyTheme(next);
+    }
+    applyTheme(currentTheme());
+
     // First impression is a capable professional workspace. Simplification is a voluntary
     // reversible display preference, NOT a downgrade of recorded health data or engine.
     let everydayView=false;
@@ -527,6 +895,7 @@
     const LV_SHORT = { standard: "均", high: "高", medium: "中", low: "低" };
     const NEXT = { standard: "medium", low: "medium", medium: "high", high: "low" };
     const STATE = { OPTIMAL: ["状态良好", "ok"], CAUTION: ["轻度疲劳", "caution"], OVERRIDE_REST: ["熔断 · 强制恢复", "alert"] };
+    const RING_C = 2 * Math.PI * 42;
     let snap = null, connected = false;
 
     const $ = (id) => document.getElementById(id);
@@ -606,7 +975,9 @@
       const zh = d.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" });
       const en = d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
       $("dateline").innerHTML = `${esc(zh)}<em>${esc(en)}</em>`;
-      $("level-word").innerHTML = s.carbCyclingEnabled
+      const lw = $("level-word");
+      lw.className = "level-word" + (s.carbCyclingEnabled ? (t.carb_level === "high" ? " has-high" : t.carb_level === "low" ? " has-low" : "") : "");
+      lw.innerHTML = s.carbCyclingEnabled
         ? `<span class="lv-${t.carb_level}">${LV[t.carb_level] || t.label}</span><small>${t.is_training_day ? "训练日" : "休息日"}</small>`
         : `<span class="lv-standard">日常均衡</span><small>基准目标</small>`;
       $("m-tdee").textContent = fmt(p.adaptive_tdee);
@@ -620,29 +991,44 @@
       $("evt-time").textContent = ev ? time(ev.created_at) : "—";
       $("evt-summary").textContent = ev ? ev.summary : "暂无记录";
 
-      // i. 今日配额
+      // i. 今日配额 + 环形进度
       const remain = tg.kcal - t.intake_kcal;
+      const pct = tg.kcal > 0 ? Math.round((t.intake_kcal / tg.kcal) * 100) : 0;
+      $("hero-eyebrow").textContent = remain >= 0 ? "今日剩余热量（千卡）" : "今日已超出预算（千卡）";
       $("hero-num").textContent = fmt(Math.abs(remain));
       $("hero-num").classList.toggle("over", remain < 0);
       $("hero-cap").innerHTML = remain >= 0
-        ? `千卡剩余 · 目标 <b>${fmt(tg.kcal)}</b> · 已摄入 <b>${fmt(t.intake_kcal)}</b>`
-        : `<span class="alert">千卡已超出</span> · 目标 <b>${fmt(tg.kcal)}</b> · 已摄入 <b>${fmt(t.intake_kcal)}</b>`;
+        ? `<span>目标 <b>${fmt(tg.kcal)}</b> kcal</span><span>·</span><span>已摄入 <b>${fmt(t.intake_kcal)}</b> kcal</span>`
+        : `<span class="alert">超出预算</span><span>·</span><span>目标 <b>${fmt(tg.kcal)}</b> kcal</span><span>·</span><span>已摄入 <b>${fmt(t.intake_kcal)}</b> kcal</span>`;
+      const ring = $("kcal-ring");
+      if (ring) {
+        const clamped = Math.max(0, Math.min(1, tg.kcal > 0 ? t.intake_kcal / tg.kcal : 0));
+        ring.style.strokeDashoffset = (RING_C * (1 - clamped)).toFixed(2);
+        ring.classList.toggle("over", remain < 0);
+      }
+      $("kcal-pct").textContent = `${pct}%`;
       $("quota-base").textContent = `周均基准 ${fmt(s.weeklyBase.kcal)} 千卡`;
-      $("macros").innerHTML = [["蛋白质", t.p_g, tg.p], ["碳水", t.c_g, tg.c], ["脂肪", t.f_g, tg.f]].map(([n, cur, tar]) => {
+      $("macros").innerHTML = [["蛋白质", t.p_g, tg.p, "m-p"], ["碳水", t.c_g, tg.c, "m-c"], ["脂肪", t.f_g, tg.f, "m-f"]].map(([n, cur, tar, cls]) => {
         const c = Math.round(cur), r = tar - c, over = r < 0;
-        return `<div class="macro">
-          <span class="name">${n}</span>
+        return `<div class="macro ${cls}">
+          <span class="name"><i class="m-dot"></i>${n}</span>
           <span class="val">${c}<small> / ${tar} g</small></span>
           <span class="rem ${over ? "alert" : ""}">${over ? `超 ${-r} g` : `余 ${r} g`}</span>
           <div class="bar ${over ? "over" : ""}"><i style="width:${Math.min(100, tar ? (c / tar) * 100 : 0)}%"></i></div>
         </div>`;
       }).join("");
 
-      // ii. 身体状态
+      // ii. 身体状态 + 准备度环
       $("ready-num").textContent = dash(t.readiness_score);
       const st = STATE[t.cns_status];
       $("ready-state").textContent = st ? st[0] : "今日尚未打卡";
-      $("ready-state").className = `state ${st ? st[1] : ""}`;
+      $("ready-state").className = `ready-state-pill ${st ? st[1] : ""}`;
+      const rRing = $("ready-ring");
+      if (rRing) {
+        const score = t.readiness_score == null ? 0 : Math.max(0, Math.min(100, Number(t.readiness_score)));
+        rRing.style.strokeDashoffset = (RING_C * (1 - score / 100)).toFixed(2);
+        rRing.className.baseVal = `ring-fill ${st ? st[1] : ""}`;
+      }
       $("sync-aside").textContent = "准备度 / 100";
       $("kv").innerHTML = [
         ["HRV", t.hrv_ms, "ms", `基线 ${p.hrv_baseline}`],
@@ -654,6 +1040,7 @@
       ].map(([k, v, u, note]) => `<div><dt>${k}${note ? ` · ${note}` : ""}</dt><dd>${dash(v)}${v != null && u ? `<small>${u}</small>` : ""}</dd></div>`).join("");
       $("advice").textContent = t.agent_advice || "";
       $("focus").textContent = t.workout_focus ? `训练内容：${t.workout_focus}` : "";
+      $("advice-box").classList.toggle("hidden", !t.agent_advice && !t.workout_focus);
       $("carb-seg").classList.toggle("hidden", !s.carbCyclingEnabled);
       $("carb-optin-hint").classList.toggle("hidden", !!s.carbCyclingEnabled);
       document.querySelectorAll(".seg button").forEach((b) => {
@@ -666,23 +1053,23 @@
       $("meal-count").textContent = s.meals.length ? `${s.meals.length} 项` : "";
       $("meal-tbody").innerHTML = s.meals.length ? s.meals.map((m) => `
         <tr>
-          <td class="muted">${esc(m.slot)}</td>
+          <td><span class="slot-badge">${esc(m.slot)}</span></td>
           <td>${esc(m.name)}${m.source_kind?.includes('estimate')?' <small class="muted">· 估算</small>':''}</td>
-          <td class="r">${m.weight_g}</td>
-          <td class="r">${m.p}</td>
-          <td class="r">${m.c}</td>
-          <td class="r">${m.f}</td>
-          <td class="r"><b>${kcalOf(m)}</b></td>
-          <td class="r"><button class="linkbtn" onclick="editMeal('${esc(m.id)}',${m.revision??0},${m.weight_g})" aria-label="校准 ${esc(m.name)}">校准</button> <button class="linkbtn" onclick="delMeal('${esc(m.id)}')" aria-label="删除 ${esc(m.name)}">删除</button></td>
-        </tr>`).join("") : `<tr><td colspan="8" class="muted" style="padding:24px 0">今天还没有记录。选一样食材、填克重，点"记录"。</td></tr>`;
+          <td class="r num">${m.weight_g}</td>
+          <td class="r num">${m.p}</td>
+          <td class="r num">${m.c}</td>
+          <td class="r num">${m.f}</td>
+          <td class="r num"><b>${kcalOf(m)}</b></td>
+          <td class="r"><button class="linkbtn" onclick="editMeal('${esc(m.id)}',${m.revision??0},${m.weight_g})" aria-label="校准 ${esc(m.name)}">校准</button><button class="linkbtn" onclick="delMeal('${esc(m.id)}')" aria-label="删除 ${esc(m.name)}">删除</button></td>
+        </tr>`).join("") : `<tr><td colspan="8" class="muted" style="padding:24px 6px;text-align:center">今天还没有记录。选一样食材、填克重，点「记录」，或直接在对话里发食物照片。</td></tr>`;
       fillSelect($("meal-slot"), s.mealSlots.map((x) => [x, x]));
-      fillSelect($("food-select"), s.foods.map((f) => [f.id, `${f.name}　${Math.round(f.p * 4 + f.c * 4 + f.f * 9)} 千卡 · 蛋白 ${f.p} 碳水 ${f.c} 脂肪 ${f.f}`]));
+      fillSelect($("food-select"), s.foods.map((f) => [f.id, `${f.name} · ${Math.round(f.p * 4 + f.c * 4 + f.f * 9)} kcal (P${f.p}/C${f.c}/F${f.f})`]));
 
       // iv. 个人补给
       const active = s.supplements.filter((x) => !x.muted);
       $("supp-count").textContent = active.length ? `${active.filter((x) => x.taken).length} / ${active.length}` : "未配置";
       $("supp-list").innerHTML = s.supplements.length ? s.supplements.map((x) => {
-        const linked = x.medicationId ? ` <span class="muted small">· 联动药箱</span>` : "";
+        const linked = x.medicationId ? ` <span class="mini-pill">联动药箱</span>` : "";
         const main = x.muted ? `
           <div class="supp muted" aria-disabled="true">
             <span class="box"></span>
@@ -744,21 +1131,21 @@
       $("cal-btn").disabled = !cal.ok;
       $("confirm-cal-btn").disabled = !cal.ok || cal.reusedEvidence;
       $("cal-history").innerHTML = s.calibrationHistory.length ? `<table><thead><tr><th>日期</th><th class="r">TDEE</th><th class="r">修正</th></tr></thead><tbody>${
-        s.calibrationHistory.map((c) => `<tr><td>${c.calibrated_date.slice(5)}</td><td class="r">${fmt(c.old_tdee)} → <b>${fmt(c.new_tdee)}</b></td><td class="r">${sign(c.applied_delta_kcal)}</td></tr>`).join("")
+        s.calibrationHistory.map((c) => `<tr><td>${c.calibrated_date.slice(5)}</td><td class="r num">${fmt(c.old_tdee)} → <b>${fmt(c.new_tdee)}</b></td><td class="r num">${sign(c.applied_delta_kcal)}</td></tr>`).join("")
       }</tbody></table>` : `<p class="small muted">尚无校准记录。</p>`;
 
       // vii. 账本
       $("ledger").innerHTML = s.history.map((r) => {
         const shift = r.scale_weight_kg != null && r.dewatered_weight_kg != null ? +(r.scale_weight_kg - r.dewatered_weight_kg).toFixed(2) : null;
         return `<tr class="${r.date === s.date ? "today" : ""}">
-          <td>${r.date.slice(5)}</td>
-          <td class="tag lv-${r.carb_level}">${LV_SHORT[r.carb_level] || "均"}</td>
-          <td class="r">${r.intake_kcal ? fmt(r.intake_kcal) : "—"} / ${fmt(r.target_tdee)}</td>
-          <td class="r">${Math.round(r.est_glycogen_g)}${shift != null ? ` <span class="muted small">${sign(shift)}</span>` : ""}</td>
-          <td class="r">${kg(r.scale_weight_kg)}</td>
-          <td class="r">${kg(r.dewatered_weight_kg)}</td>
-          <td class="r"><b>${kg(r.ewma_weight_kg)}</b></td>
-          <td class="r ${r.cns_status === "OVERRIDE_REST" ? "alert" : ""}">${dash(r.readiness_score)}</td>
+          <td class="num">${r.date.slice(5)}</td>
+          <td><span class="lv-pill lv-${r.carb_level}">${LV_SHORT[r.carb_level] || "均"}</span></td>
+          <td class="r num">${r.intake_kcal ? fmt(r.intake_kcal) : "—"} / ${fmt(r.target_tdee)}</td>
+          <td class="r num">${Math.round(r.est_glycogen_g)}${shift != null ? ` <span class="muted small">${sign(shift)}</span>` : ""}</td>
+          <td class="r num">${kg(r.scale_weight_kg)}</td>
+          <td class="r num">${kg(r.dewatered_weight_kg)}</td>
+          <td class="r num"><b>${kg(r.ewma_weight_kg)}</b></td>
+          <td class="r num ${r.cns_status === "OVERRIDE_REST" ? "alert" : ""}">${dash(r.readiness_score)}</td>
         </tr>`;
       }).join("");
 
@@ -781,27 +1168,34 @@
         <time>${j.created_at.slice(5, 10)} ${time(j.created_at)}</time>
         <span><p>${esc(j.summary)}</p><small>${esc(j.source)} · ${esc(j.tool_name)}</small></span>
       </div>`).join("");
-
     }
 
     // 七日示意情景：并非真实体重预测区间，尤其糖原水参数未验证
     function forecastSvg(fc, start) {
-      const W = 1120, H = 200, L = 8, R = 56, T = 16, B = 32;
+      const W = 1120, H = 200, L = 12, R = 58, T = 16, B = 32;
       const pts = [{ label: "现在", s: start, t: start }, ...fc.map((d) => ({ label: d.day.slice(1), s: d.predictedScaleKg, t: d.predictedTissueKg, today: d.offset === 0 }))];
       const vals = pts.flatMap((x) => [x.s, x.t]);
       let lo = Math.min(...vals), hi = Math.max(...vals);
-      const pad = Math.max(0.15, (hi - lo) * 0.15); lo -= pad; hi += pad;
+      const pad = Math.max(0.15, (hi - lo) * 0.18); lo -= pad; hi += pad;
       const x = (i) => L + (i * (W - L - R)) / (pts.length - 1);
       const y = (v) => T + ((hi - v) / (hi - lo)) * (H - T - B);
       const line = (k) => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
+      const area = `${line("t")} L${x(pts.length - 1).toFixed(1)},${(H - B).toFixed(1)} L${x(0).toFixed(1)},${(H - B).toFixed(1)} Z`;
       const ticks = [hi - pad, (hi + lo) / 2, lo + pad];
       return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="未来 7 天体重预测">
-        ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)" stroke-width="1"/>
-          <text x="${W - R + 8}" y="${y(v) + 4}" font-size="12" fill="var(--ink-2)" font-family="var(--sans)">${v.toFixed(2)}</text>`).join("")}
-        <path d="${line("s")}" fill="none" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="4 4"/>
-        <path d="${line("t")}" fill="none" stroke="var(--ink)" stroke-width="2"/>
-        ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.t)}" r="${i === 0 ? 4 : 3}" fill="${i === 0 ? "var(--accent)" : "var(--paper)"}" stroke="var(--ink)" stroke-width="1.5"/>
-          <text x="${x(i)}" y="${H - 8}" font-size="12" text-anchor="${i === 0 ? "start" : "middle"}" fill="${p.today ? "var(--accent)" : "var(--ink-2)"}" font-family="var(--sans)">${p.label}</text>`).join("")}
+        <defs>
+          <linearGradient id="fc-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--brand)" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="var(--brand)" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)" stroke-width="1" stroke-dasharray="3 3"/>
+          <text x="${W - R + 8}" y="${y(v) + 4}" font-size="11.5" fill="var(--ink-2)" font-family="var(--display)">${v.toFixed(2)}</text>`).join("")}
+        <path d="${area}" fill="url(#fc-grad)"/>
+        <path d="${line("s")}" fill="none" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="4 4" stroke-linecap="round"/>
+        <path d="${line("t")}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.t)}" r="${i === 0 ? 4.5 : 3.5}" fill="${i === 0 ? "var(--accent)" : "var(--surface)"}" stroke="${i === 0 ? "var(--accent)" : "var(--brand)"}" stroke-width="2"><title>${p.label}: ${p.t.toFixed(2)} kg</title></circle>
+          <text x="${x(i)}" y="${H - 8}" font-size="12" text-anchor="${i === 0 ? "start" : "middle"}" fill="${p.today ? "var(--accent)" : "var(--ink-2)"}" font-weight="${p.today ? "600" : "400"}" font-family="var(--sans)">${p.label}</text>`).join("")}
       </svg>`;
     }
 
@@ -967,7 +1361,6 @@
       if (r && r.ok) {
         delete f.dataset.dirty;
         document.activeElement.blur();
-        // SSE 推送可能在 dirty 清除前就到了并被跳过，这里主动取一次最新快照回填
         render(await (await fetch("/api/snapshot")).json());
       }
     });
@@ -994,7 +1387,6 @@
       const result=await dispatch('update_meal_item',{mealId,expectedRevision,requestId,weightGrams,portionSource:'user_estimate'},memberId);
       if(result?.ok){await loadHouseholdMeals(memberId);await refreshHousehold();toast('已更正，保留历史');}
     }
-    // Family members are record-only: show the last 7 days so they can be looked back on.
     const md=d=>d?d.slice(5):'';
     function familyCard(m){
       const x=m.latest, fields=[];
@@ -1010,7 +1402,6 @@
         <div class="mini">${fields.map(([a,b])=>`<div><span>${esc(a)}</span> ${esc(b)}</div>`).join('')}</div>
         <div class="small" style="margin-top:10px"><span class="muted">近 7 天吃了什么</span>${log}</div></article>`;
     }
-    // Fridge (editable here), menus, cookbook, timeline, medicine cabinet and workouts.
     const clock=iso=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso)).replace('/','-');
     const card=(title,body)=>`<article class="household-card"><h3>${title}</h3><div class="stock-list">${body}</div></article>`;
     const none='<span class="muted">还没有记录</span>';
@@ -1033,10 +1424,7 @@
         .map(r=>`<div class="muted"><span>${esc(md(r.date))} ${esc(names[r.memberId]||r.memberId)} ${esc(r.activity)}</span><span>${r.durationMin?r.durationMin+' 分钟':''}</span></div>`);
       return card('运动',sum.length?sum.join('')+`<div class="sub">${recent.join('')}</div>`:none);
     }
-    // ---------- 厨房：冰箱（可改）、菜单、菜谱、症状和服药时间线 ----------
-    // Writes go through the same everyday operations an agent uses, as client 「页面」 (kitchen scope only).
-    let stockBusy=false; // a form or prompt is open: the 30-second refresh must not wipe it
-    // What this family calls its assistant: household.json "assistantName" (default 助手), never written into the page.
+    let stockBusy=false;
     let assistantName='助手';
     function setAssistantName(name){
       if(typeof name!=='string'||!name.trim())return;
@@ -1050,7 +1438,6 @@
       if(body?.ok)await refreshStock(lastMembers);
       return body;
     }
-    // Fridge grouped by kind (server sends item.category from the name); a folded group stays folded across refreshes.
     const PANTRY_ORDER=['肉禽水产','蔬菜','水果','蛋奶豆制品','主食','熟食','饮料','零食','调料','其他'];
     const pantryFolded=new Set(JSON.parse(localStorage.getItem('pantryFolded')||'[]'));
     function pantryFold(el){
@@ -1180,7 +1567,6 @@
       if(r?.ok){f.reset();toast(`已放进冰箱：${name}`);await refreshStock();}
     }
 
-    // Menus: what to buy, the stove order, cook it, keep a dish.
     const dishLine=(m,d)=>{
       const kept=d.kitchenRecipeId?'<span class="muted">已存菜谱</span>':
         `<button type="button" class="linkbtn" onclick="keepDish('${esc(m.menuId)}','${esc(d.id)}','${esc(d.name)}')">存为菜谱</button>`;
@@ -1212,7 +1598,6 @@
       if(r?.ok)toast(`「${name}」存进菜谱了`);
     }
 
-    // The cookbook: dishes the family kept.
     function cookbookCard(b){
       const rows=(b?.recipes||[]).map(r=>`<details class="recipe"><summary><span>${esc(r.name)} <span class="muted">${esc(r.kind)}</span></span>
           <span class="muted">${r.timesCooked?`做过 ${r.timesCooked} 次${r.lastCooked?' · 上次 '+esc(md(r.lastCooked)):''}`:'还没做过'}</span></summary>
@@ -1229,7 +1614,6 @@
       if(r?.ok)toast(`已删掉「${name}」`);
     }
 
-    // Symptoms and doses per member, side by side; links only where the user said so.
     function timelineCard(t,names){
       const ST={active:'开始',improving:'好些了',resolved:'好了'};
       const ms=(t?.members||[]).filter(m=>m.events.length);
@@ -1238,7 +1622,6 @@
         :`<div><span>吃了 ${esc(e.medication)} <span class="muted">${esc(e.amount)}</span>${e.inCabinet?'':' <span class="soon tiny">药箱没对上</span>'}${e.forSymptom?.length?` <span class="muted">为了${esc(e.forSymptom.map(x=>x.symptom).join('、'))}</span>`:''}</span><span class="muted">${clock(e.at)}<button type="button" class="linkbtn" onclick="doseFix('${esc(e.doseId)}','${esc(e.medication)}','${esc(e.amount)}')" aria-label="改这次 ${esc(e.medication)} 的剂量">改</button><button type="button" class="linkbtn" onclick="doseRemove('${esc(e.doseId)}','${esc(e.medication)}')" aria-label="删掉这次 ${esc(e.medication)}">删</button></span></div>`).join('')}</div>`).join('');
       return card('身体 · 近 7 天',body||'<span class="muted">这 7 天没人说哪儿不舒服</span>');
     }
-    // Hand corrections of a recorded dose; the old values stay in the plugin's edit history.
     async function doseFix(id,name,amount){
       stockBusy=true; const raw=prompt(`这次「${name}」实际吃了多少？（照你会说的写，如 2颗、5ml）`,amount==='没说'?'':amount); stockBusy=false;
       if(raw==null||!raw.trim())return;
@@ -1259,7 +1642,6 @@
       const [p,m,w,k,b,t]=await Promise.all([get('pantry'),get('meds'),get('workouts'),get('kitchen'),get('cookbook'),get('timeline')]);
       const ids=[...(k?.openMenus||[]).map(x=>x.menuId),...(k?.recentlyCooked||[]).slice(0,2).map(x=>x.menuId)];
       const menus=(await Promise.all(ids.map(id=>get('menu&menuId='+encodeURIComponent(id))))).filter(Boolean);
-      // Someone is answering a prompt or typing in a form: leave it alone until the next refresh.
       const box=$('stock-cards');
       if(stockBusy||[...box.querySelectorAll('input')].some(i=>i.value)||box.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
       lastPantry=p;
@@ -1274,7 +1656,7 @@
     async function refreshHousehold() {
       try {
         const res=await fetch('/api/household');
-        if (res.status===404) return; // Single-person mode stays unchanged
+        if (res.status===404) return;
         if (!res.ok) return;
         const data=await res.json();
         setAssistantName(data.assistantName);
@@ -1301,7 +1683,7 @@
             </details></article>`;
         }).join('');
         await refreshStock(data.members);
-      } catch {} // A secondary panel should never break personal nutrition UI
+      } catch {}
     }
     refreshHousehold();
     setInterval(refreshHousehold,30000);
@@ -1314,12 +1696,11 @@
       $("conn-text").textContent = ok ? "实时" : "离线";
       $("offline").classList.toggle("hidden", ok);
     }
-    // 先拉一次快照尽快出首屏，SSE 负责之后的实时更新
     fetch("/api/snapshot").then((r) => r.json()).then((s) => { if (!snap) render(s); }).catch(() => {});
     const es = new EventSource("/api/stream");
     es.onopen = () => setConn(true);
     es.onmessage = (e) => render(JSON.parse(e.data));
-    es.onerror = () => setConn(false); // EventSource 自动重连
+    es.onerror = () => setConn(false);
   </script>
 </body>
 </html>
