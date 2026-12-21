@@ -35,9 +35,10 @@ jobs:
       - name: Pack tarball and verify clean manifest
         run: |
           set -euo pipefail
+          PKG_VER="$(node -p "require('./package.json').version")"
           TGZ="$(npm pack --silent | tail -n 1)"
           echo "Packed: $TGZ"
-          test "$TGZ" = "nutrition-tracker-mcp-5.6.0.tgz"
+          test "$TGZ" = "nutrition-tracker-mcp-${PKG_VER}.tgz"
           FILES="$(tar -tzf "$TGZ")"
           echo "$FILES"
           if echo "$FILES" | grep -E '(^package/test/|^package/audit/|\.db($|-))'; then
@@ -54,8 +55,9 @@ jobs:
           npm init -y >/dev/null
           npm install --no-audit --no-fund /tmp/nutrition-tracker-mcp.tgz
 
+          PKG_VER="$(node -p "require('./node_modules/nutrition-tracker-mcp/package.json').version")"
           VER="$(./node_modules/.bin/nutrition-tracker-mcp --version)"
-          test "$VER" = "5.6.0"
+          test "$VER" = "$PKG_VER"
           ./node_modules/.bin/nutrition-tracker-mcp --help | grep -q "NUTRITION_HOME"
 
           # CLI --version/--help must never write any .db file under node_modules or NUTRITION_HOME

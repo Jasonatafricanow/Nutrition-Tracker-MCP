@@ -1,7 +1,7 @@
 {
   "name": "nutrition-tracker-mcp",
   "mcpName": "io.github.Jasonatafricanow/nutrition-tracker-mcp",
-  "version": "5.6.0",
+  "version": "5.7.0",
   "description": "Agent-first MCP nutrition ledger: fast meal logging, reusable templates, local-first tracking and cautious TDEE calibration",
   "license": "MIT",
   "author": "Jasonatafricanow",

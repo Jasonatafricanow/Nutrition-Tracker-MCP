@@ -2,9 +2,10 @@ name: Publish to npm
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "v*"
+  # Re-enable tag auto-publish after registering npm Trusted Publishing (OIDC):
+  # push:
+  #   tags:
+  #     - "v*"
 
 jobs:
   publish:
