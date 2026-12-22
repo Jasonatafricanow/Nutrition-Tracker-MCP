@@ -1060,7 +1060,7 @@
           <td class="r num">${m.c}</td>
           <td class="r num">${m.f}</td>
           <td class="r num"><b>${kcalOf(m)}</b></td>
-          <td class="r"><button class="linkbtn" onclick="editMeal('${esc(m.id)}',${m.revision??0},${m.weight_g})" aria-label="校准 ${esc(m.name)}">校准</button><button class="linkbtn" onclick="delMeal('${esc(m.id)}')" aria-label="删除 ${esc(m.name)}">删除</button></td>
+          <td class="r"><button type="button" class="linkbtn" data-meal-act="edit" data-id="${esc(m.id)}" data-rev="${esc(m.revision??0)}" data-weight="${esc(m.weight_g)}" aria-label="校准 ${esc(m.name)}">校准</button><button type="button" class="linkbtn" data-meal-act="del" data-id="${esc(m.id)}" aria-label="删除 ${esc(m.name)}">删除</button></td>
         </tr>`).join("") : `<tr><td colspan="8" class="muted" style="padding:24px 6px;text-align:center">今天还没有记录。选一样食材、填克重，点「记录」，或直接在对话里发食物照片。</td></tr>`;
       fillSelect($("meal-slot"), s.mealSlots.map((x) => [x, x]));
       fillSelect($("food-select"), s.foods.map((f) => [f.id, `${f.name} · ${Math.round(f.p * 4 + f.c * 4 + f.f * 9)} kcal (P${f.p}/C${f.c}/F${f.f})`]));
@@ -1374,7 +1374,7 @@
         const history=await response.json();
         container.innerHTML=history.meals?.length ? history.meals.map(m=>
           `<div style="margin:7px 0"><span>${esc(m.name)} · ${m.weight_g}g${m.source_kind?.includes('estimate')?'（估算）':''}</span>
-             <button type="button" class="linkbtn" onclick="editHouseholdMeal('${esc(memberId)}','${esc(m.id)}',${m.revision??0},${m.weight_g})">校准</button></div>`
+             <button type="button" class="linkbtn" data-hh-act="edit-meal" data-member-id="${esc(memberId)}" data-id="${esc(m.id)}" data-rev="${esc(m.revision??0)}" data-weight="${esc(m.weight_g)}">校准</button></div>`
         ).join(''):'今日暂无餐食';
       }catch{container.textContent='无法读取今日餐食';}
     }
@@ -1396,7 +1396,7 @@
       if(x.weightKg!=null)fields.push(['体重',`${x.weightKg} kg（${md(x.weightDate)}）`]);
       const days=m.recentMeals||[];
       const log=days.length?days.map(d=>`<div style="margin:6px 0"><b>${esc(md(d.date))}</b> `+
-        d.slots.map(s=>`${esc(s.slot)}：`+s.items.map(i=>`${esc(i.name)} <button type="button" class="linkbtn" title="点击更正克重" onclick="editHouseholdMeal('${esc(m.memberId)}','${esc(i.id)}',${i.revision},${i.weightG})">${i.weightG}g</button>`).join('、')).join('；')+
+        d.slots.map(s=>`${esc(s.slot)}：`+s.items.map(i=>`${esc(i.name)} <button type="button" class="linkbtn" title="点击更正克重" data-hh-act="edit-meal" data-member-id="${esc(m.memberId)}" data-id="${esc(i.id)}" data-rev="${esc(i.revision)}" data-weight="${esc(i.weightG)}">${i.weightG}g</button>`).join('、')).join('；')+
         `</div>`).join(''):'近 7 天暂无餐食记录';
       return `<article class="household-card"><h3>${esc(m.name)} <small>日常观察</small></h3>
         <div class="mini">${fields.map(([a,b])=>`<div><span>${esc(a)}</span> ${esc(b)}</div>`).join('')}</div>
@@ -1548,17 +1548,41 @@
       const r=await kitchenOp('pantry',how==='use'?{action:'use',itemId:id,remaining:''}:{action:'discard',itemId:id});
       if(r?.ok)toast(how==='use'?`${name} 用完了`:`${name} 扔掉了`);
     }
-    function onPantryActionClick(e){
-      const btn=e.target.closest('button[data-pantry-act]');
-      if(!btn)return;
-      const {pantryAct,id}=btn.dataset;
-      if(pantryAct==='qty')pantryEditQty(id);
-      else if(pantryAct==='date')pantryEditDate(id);
-      else if(pantryAct==='storage')pantryChangeStorage(id);
-      else if(pantryAct==='use'||pantryAct==='discard')pantryDone(id,pantryAct);
+    function onStockActionClick(e){
+      const pBtn=e.target.closest('button[data-pantry-act]');
+      if(pBtn){
+        const {pantryAct,id}=pBtn.dataset;
+        if(pantryAct==='qty')pantryEditQty(id);
+        else if(pantryAct==='date')pantryEditDate(id);
+        else if(pantryAct==='storage')pantryChangeStorage(id);
+        else if(pantryAct==='use'||pantryAct==='discard')pantryDone(id,pantryAct);
+        return;
+      }
+      const sBtn=e.target.closest('button[data-stock-act]');
+      if(!sBtn)return;
+      const ds=sBtn.dataset;
+      if(ds.stockAct==='keep-dish')keepDish(ds.menuId,ds.dishId,ds.name||'');
+      else if(ds.stockAct==='cooked-menu')cookedMenu(ds.menuId);
+      else if(ds.stockAct==='drop-recipe')dropRecipe(ds.recipeId,ds.name||'');
+      else if(ds.stockAct==='dose-fix')doseFix(ds.doseId,ds.name||'',ds.amount||'');
+      else if(ds.stockAct==='dose-remove')doseRemove(ds.doseId,ds.name||'');
     }
-    $('pantry-alert-banner').addEventListener('click',onPantryActionClick);
-    $('stock-cards').addEventListener('click',onPantryActionClick);
+    $('pantry-alert-banner').addEventListener('click',onStockActionClick);
+    $('stock-cards').addEventListener('click',onStockActionClick);
+    $('meal-tbody').addEventListener('click',(e)=>{
+      const btn=e.target.closest('button[data-meal-act]');
+      if(!btn)return;
+      const ds=btn.dataset;
+      if(ds.mealAct==='edit')editMeal(ds.id,Number(ds.rev||0),Number(ds.weight||0));
+      else if(ds.mealAct==='del')delMeal(ds.id);
+    });
+    $('household-cards').addEventListener('click',(e)=>{
+      const el=e.target.closest('[data-hh-act]');
+      if(!el)return;
+      const ds=el.dataset;
+      if(ds.hhAct==='edit-meal')editHouseholdMeal(ds.memberId,ds.id,Number(ds.rev||0),Number(ds.weight||0));
+      else if(ds.hhAct==='load-meals')loadHouseholdMeals(ds.memberId);
+    });
     async function pantryAddForm(ev){
       ev.preventDefault();
       const f=ev.target, name=f.name.value.trim(); if(!name)return;
@@ -1569,7 +1593,7 @@
 
     const dishLine=(m,d)=>{
       const kept=d.kitchenRecipeId?'<span class="muted">已存菜谱</span>':
-        `<button type="button" class="linkbtn" onclick="keepDish('${esc(m.menuId)}','${esc(d.id)}','${esc(d.name)}')">存为菜谱</button>`;
+        `<button type="button" class="linkbtn" data-stock-act="keep-dish" data-menu-id="${esc(m.menuId)}" data-dish-id="${esc(d.id)}" data-name="${esc(d.name)}">存为菜谱</button>`;
       const off=d.cooked===false?' <span class="muted">（没做）</span>':'';
       return `<div><span>${esc(d.name)} <span class="muted">${esc(d.kind)}</span>${off}</span><span>${kept}</span></div>`;
     };
@@ -1578,7 +1602,7 @@
       const buy=m.shopping?.buy?.map(l=>l.name)||[], check=(m.shopping?.checkAtHome||[]).filter(l=>!l.staple).map(l=>l.name);
       const shop=m.status==='cooked'?'':`<div class="muted">要买：${esc(buy.join('、')||'无')}${check.length?`；先查家里：${esc(check.join('、'))}`:''}</div>`;
       const steps=m.status==='cooked'?'':`<details><summary class="muted">开火顺序</summary>${(m.timeline?.steps||[]).map(s=>`<div><span>${esc(s.at)}</span><span>${esc(s.what)}</span></div>`).join('')}</details>`;
-      const cook=m.status==='cooked'?'':`<button type="button" class="linkbtn" onclick="cookedMenu('${esc(m.menuId)}')">做好了（按用量扣冰箱）</button>`;
+      const cook=m.status==='cooked'?'':`<button type="button" class="linkbtn" data-stock-act="cooked-menu" data-menu-id="${esc(m.menuId)}">做好了（按用量扣冰箱）</button>`;
       return `<div class="sub"><b>${head}</b> ${cook}${m.dishes.map(d=>dishLine(m,d)).join('')}${shop}${steps}</div>`;
     }
     function menusCard(menus){
@@ -1604,7 +1628,7 @@
         <div class="muted">${r.ingredients.map(i=>esc(i.name+(i.amount?' '+i.amount:''))).join('、')}</div>
         ${['heat','seasoning','doneness'].filter(k=>r[k]).map(k=>`<div class="muted">${({heat:'火候',seasoning:'调味',doneness:'熟度'})[k]}：${esc(r[k])}</div>`).join('')}
         ${(r.steps||[]).length?`<ol>${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:''}
-        <button type="button" class="linkbtn" onclick="dropRecipe('${esc(r.recipeId)}','${esc(r.name)}')">从菜谱删掉</button></details>`);
+        <button type="button" class="linkbtn" data-stock-act="drop-recipe" data-recipe-id="${esc(r.recipeId)}" data-name="${esc(r.name)}">从菜谱删掉</button></details>`);
       return card('菜谱',rows.join('')||'<span class="muted">还没有；菜单里认可的菜点「存为菜谱」，或跟'+esc(assistantName)+'说「这个存下来」</span>');
     }
     async function dropRecipe(id,name){
@@ -1619,7 +1643,7 @@
       const ms=(t?.members||[]).filter(m=>m.events.length);
       const body=ms.map(m=>`<div class="sub"><b>${esc(names[m.memberId]||m.memberId)}</b>${m.events.slice(-12).map(e=>e.type==='symptom'
         ?`<div><span>${esc(e.symptom)} <span class="soon">${ST[e.status]||esc(e.status)}</span></span><span class="muted">${clock(e.at)}</span></div>`
-        :`<div><span>吃了 ${esc(e.medication)} <span class="muted">${esc(e.amount)}</span>${e.inCabinet?'':' <span class="soon tiny">药箱没对上</span>'}${e.forSymptom?.length?` <span class="muted">为了${esc(e.forSymptom.map(x=>x.symptom).join('、'))}</span>`:''}</span><span class="muted">${clock(e.at)}<button type="button" class="linkbtn" onclick="doseFix('${esc(e.doseId)}','${esc(e.medication)}','${esc(e.amount)}')" aria-label="改这次 ${esc(e.medication)} 的剂量">改</button><button type="button" class="linkbtn" onclick="doseRemove('${esc(e.doseId)}','${esc(e.medication)}')" aria-label="删掉这次 ${esc(e.medication)}">删</button></span></div>`).join('')}</div>`).join('');
+        :`<div><span>吃了 ${esc(e.medication)} <span class="muted">${esc(e.amount)}</span>${e.inCabinet?'':' <span class="soon tiny">药箱没对上</span>'}${e.forSymptom?.length?` <span class="muted">为了${esc(e.forSymptom.map(x=>x.symptom).join('、'))}</span>`:''}</span><span class="muted">${clock(e.at)}<button type="button" class="linkbtn" data-stock-act="dose-fix" data-dose-id="${esc(e.doseId)}" data-name="${esc(e.medication)}" data-amount="${esc(e.amount)}" aria-label="改这次 ${esc(e.medication)} 的剂量">改</button><button type="button" class="linkbtn" data-stock-act="dose-remove" data-dose-id="${esc(e.doseId)}" data-name="${esc(e.medication)}" aria-label="删掉这次 ${esc(e.medication)}">删</button></span></div>`).join('')}</div>`).join('');
       return card('身体 · 近 7 天',body||'<span class="muted">这 7 天没人说哪儿不舒服</span>');
     }
     async function doseFix(id,name,amount){
@@ -1678,7 +1702,7 @@
           return `<article class="household-card"><h3>${esc(m.name)} <small>${m.mode==='performance'?'运动营养':'日常观察'}</small></h3>
             <div class="mini">${fields.map(([a,b])=>`<div><span>${esc(a)}</span> ${esc(b)}</div>`).join('')}</div>
             ${notes?`<p>${esc(notes)}</p>`:''}
-            <details><summary onclick="loadHouseholdMeals('${esc(m.memberId)}')">查看今日餐食 · 校准</summary>
+            <details><summary data-hh-act="load-meals" data-member-id="${esc(m.memberId)}">查看今日餐食 · 校准</summary>
               <div id="household-meals-${esc(m.memberId)}" class="small muted">点击加载</div>
             </details></article>`;
         }).join('');

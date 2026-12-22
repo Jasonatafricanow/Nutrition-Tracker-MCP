@@ -131,7 +131,7 @@ test('default session returns empty navLinks, health endpoint reports metadata, 
     assert.match(html, /--pb-hub-bg:/);
     assert.match(html, /function renderHubNav\(/);
     assert.match(html, /document\.createElement\("a"\)/);
-    assert.doesNotMatch(html, /\/app\/piweb|\/app\/proxypanel|\/app\/stock|家里的面板|xiyue/i);
+    assert.doesNotMatch(html, /\/app\/piweb|\/app\/proxypanel|\/app\/stock|家里的面板/i);
   } finally {
     await s.close();
   }

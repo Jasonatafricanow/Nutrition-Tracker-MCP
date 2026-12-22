@@ -159,19 +159,108 @@ const matches = (a, b) => {
   const x = Buffer.from(a), y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 };
+const IS_LOOPBACK_BIND = ["127.0.0.1", "localhost", "::1", "[::1]"].includes(String(HOST || "").trim().toLowerCase());
+const REQUIRE_API_TOKEN = Boolean(apiToken) || !IS_LOOPBACK_BIND;
+const DASHBOARD_CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+
+function parseHostHeader(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s || /[\u0000-\u001f\u007f\s/\\@?#]/.test(s)) return null;
+  try {
+    const u = new URL("http://" + s);
+    if (u.username || u.password || u.pathname !== "/" || u.search || u.hash || !u.hostname) return null;
+    return { host: u.host.toLowerCase(), hostname: u.hostname.toLowerCase(), port: u.port };
+  } catch {
+    return null;
+  }
+}
+
+function buildDashboardHostPolicy(rawCsv) {
+  const exactHosts = new Set();
+  const hostnames = new Set();
+  for (const part of String(rawCsv ?? "").split(",")) {
+    const tok = part.trim();
+    if (!tok) continue;
+    const parsed = parseHostHeader(tok);
+    if (!parsed) continue;
+    if (parsed.port) exactHosts.add(parsed.host);
+    else hostnames.add(parsed.hostname);
+  }
+  return { exactHosts, hostnames };
+}
+const DASHBOARD_HOST_POLICY = buildDashboardHostPolicy(process.env.DASHBOARD_ALLOWED_HOSTS);
+
+function isAllowedDashboardHost(rawHost, boundPort) {
+  const parsed = parseHostHeader(rawHost);
+  if (!parsed) return false;
+  const portStr = String(boundPort);
+  const localExact = new Set([
+    `localhost:${portStr}`,
+    `127.0.0.1:${portStr}`,
+    `[::1]:${portStr}`,
+  ]);
+  if (portStr === "80") {
+    localExact.add("localhost");
+    localExact.add("127.0.0.1");
+    localExact.add("[::1]");
+  }
+  if (localExact.has(parsed.host)) return true;
+  if (DASHBOARD_HOST_POLICY.exactHosts.has(parsed.host)) return true;
+  if (DASHBOARD_HOST_POLICY.hostnames.has(parsed.hostname)) return true;
+  return false;
+}
+
+function hasValidApiToken(req) {
+  if (!apiToken) return false;
+  const bearer = req.get("Authorization")?.replace(/^Bearer /i, "");
+  return matches(bearer, apiToken);
+}
+
 // Browser clients must first read a same-origin session token; no wildcard CORS.
-// Programmatic HTTP clients may use NUTRITION_API_TOKEN. MCP over stdio is separate.
+// Programmatic HTTP clients (and non-loopback or token-protected instances) must use NUTRITION_API_TOKEN.
 function sameOrigin(req) {
+  const secFetchSite = String(req.get("Sec-Fetch-Site") || "").trim().toLowerCase();
+  if (secFetchSite === "cross-site") return false;
+  const reqHost = parseHostHeader(req.get("Host"));
+  if (!reqHost) return false;
   const origin = req.get("Origin");
-  if (!origin) return true; // non-browser clients may omit Origin but still need bearer auth
-  try { return new URL(origin).host === req.get("host") && ["http:","https:"].includes(new URL(origin).protocol); }
-  catch { return false; }
+  if (origin) {
+    if (origin === "null") return false;
+    try {
+      const u = new URL(origin);
+      if (!["http:", "https:"].includes(u.protocol)) return false;
+      if (u.username || u.password || u.pathname !== "/" || u.search || u.hash) return false;
+      const hostMatch = u.host.toLowerCase() === reqHost.host || DASHBOARD_HOST_POLICY.hostnames.has(u.hostname.toLowerCase());
+      if (!hostMatch) return false;
+    } catch {
+      return false;
+    }
+  }
+  const referer = req.get("Referer");
+  if (referer) {
+    try {
+      const u = new URL(referer);
+      if (!["http:", "https:"].includes(u.protocol)) return false;
+      if (u.username || u.password) return false;
+      const hostMatch = u.host.toLowerCase() === reqHost.host || DASHBOARD_HOST_POLICY.hostnames.has(u.hostname.toLowerCase());
+      if (!hostMatch) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 function authorizeDispatch(req, res, next) {
   if (!sameOrigin(req)) return res.status(403).json({ok:false,error:"Cross-origin write denied"});
+  const ct = String(req.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (ct !== "application/json") return res.status(415).json({ok:false,error:"Content-Type must be application/json"});
+  if (REQUIRE_API_TOKEN) {
+    if (hasValidApiToken(req)) return next();
+    return res.status(401).json({ok:false,error:"Bearer token authentication required"});
+  }
   const token = req.get("X-Nutrition-CSRF");
-  const bearer = req.get("Authorization")?.replace(/^Bearer /i, "");
-  if (matches(token, csrfToken) || (apiToken && matches(bearer, apiToken))) return next();
+  if (matches(token, csrfToken)) return next();
   return res.status(401).json({ok:false,error:"Write authentication required"});
 }
 function authorizeWebhook(req, res, next) {
@@ -184,8 +273,23 @@ function authorizeWebhook(req, res, next) {
 // ==================== HTTP + SSE ====================
 const app = express();
 app.disable("x-powered-by");
+let httpServer = null;
+app.use((req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Content-Security-Policy", DASHBOARD_CSP);
+  const activePort = httpServer?.address()?.port ?? PORT;
+  if (!isAllowedDashboardHost(req.get("Host"), activePort)) {
+    return res.status(403).json({ ok: false, error: "Host denied" });
+  }
+  next();
+});
+app.use("/api", (req, res, next) => {
+  if (!sameOrigin(req)) return res.status(403).json({ ok: false, error: "Cross-origin request denied" });
+  next();
+});
 app.use(express.json({limit:"128kb"}));
-app.use((req,res,next) => { res.setHeader("Cache-Control", "no-store"); next(); });
 
 const sseClients = new Set();
 function broadcast() {
@@ -210,6 +314,9 @@ app.get("/api/health", (req, res) => res.json({
 }));
 app.get("/api/session", (req, res) => {
   if (!sameOrigin(req)) return res.status(403).json({ ok: false });
+  if (REQUIRE_API_TOKEN && !hasValidApiToken(req)) {
+    return res.status(401).json({ ok: false, error: "Session authentication required" });
+  }
   res.json({ csrfToken, hubTitle: HUB_TITLE, navLinks: NAV_LINKS });
 });
 
@@ -393,7 +500,7 @@ app.post("/api/workout-webhook", authorizeWebhook, (req,res)=>{
   }catch(e){return res.status(400).json({ok:false,error:e.message});}
 });
 
-const httpServer = app.listen(PORT, HOST, () => {
+httpServer = app.listen(PORT, HOST, () => {
   const boundPort = httpServer.address()?.port ?? PORT;
   log(`观察窗 http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${boundPort}  DB=${path.basename(DB_PATH)}${DEMO ? " (demo)" : ""}`);
 });
