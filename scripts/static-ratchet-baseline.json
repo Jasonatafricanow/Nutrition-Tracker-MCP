@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "maxUselessCatches": 0,
+  "emptyCatches": {
+    "engine.js": 3,
+    "household.js": 1,
+    "server.js": 5
+  },
+  "defaultMaxFileLines": 450,
+  "maxFileLines": {
+    "agent-interface.js": 216,
+    "agent-workflow.js": 17,
+    "amounts.js": 50,
+    "clients.js": 80,
+    "compact-agent-workflow.js": 16,
+    "engine.js": 2088,
+    "everyday-agent-workflow.js": 59,
+    "everyday-interface.js": 214,
+    "everyday-packs.js": 120,
+    "health-summary.js": 29,
+    "home-stock.js": 716,
+    "household.js": 198,
+    "kitchen.js": 433,
+    "open-food-facts.js": 31,
+    "photo-estimation.js": 98,
+    "protocols.js": 200,
+    "remote-mcp.js": 104,
+    "server.js": 835,
+    "usda-foods.js": 55
+  }
+}

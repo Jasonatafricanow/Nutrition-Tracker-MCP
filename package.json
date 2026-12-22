@@ -40,6 +40,7 @@
   "scripts": {
     "start": "node server.js",
     "demo": "node server.js --demo",
+    "lint:ratchet": "node scripts/check_static_ratchet.mjs",
     "test": "node --test test/*.test.js",
     "test:photo-benchmark": "node --test test/photo-benchmark.test.js",
     "eval:photo:example": "node audit/eval-photo-estimates.mjs --example"
