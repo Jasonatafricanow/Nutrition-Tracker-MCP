@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const EMPTY_CATCH_RE = new RegExp('\\bcatch\\s*(?:\\([^)]*\\))?\\s*\\{(?:\\s|\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)*\\}', 'g');
+const EMPTY_CATCH_RE = new RegExp('(?:\\bcatch\\s*(?:\\([^)]*\\))?|\\.catch\\s*\\(\\s*(?:\\([^)]*\\)|[A-Za-z_$][\\w$]*)?\\s*=>)\\s*\\{(?:\\s|\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/)*\\}', 'g');
 const USELESS_CATCH_RE = new RegExp('\\bcatch\\s*\\(\\s*([A-Za-z_$][\\w$]*)\\s*\\)\\s*\\{\\s*throw\\s+\\1\\s*;?\\s*\\}', 'g');
 const REQUIRED_HINTS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
 

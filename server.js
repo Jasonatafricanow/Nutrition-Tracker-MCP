@@ -804,24 +804,24 @@ function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   log(`收到 ${signal}，正在关闭并落盘 SQLite WAL...`);
-  for (const c of sseClients) { try { c.end(); } catch {} }
+  const closeQuietly = (label, fn) => { try { fn(); } catch (err) { log(`${label} 关闭失败:`, String(err)); } };
+  for (const c of sseClients) closeQuietly("SSE 客户端", () => c.end());
   sseClients.clear();
-  const forceExit = setTimeout(() => {
-    try { household?.close(); } catch {}
-    try { engine.close(); } catch {}
-    process.exit(0);
-  }, 4000);
-  if (typeof forceExit.unref === 'function') forceExit.unref();
-  const closeServer = srv => new Promise(resolve => {
+  let closed = false;
+  const closeStores = () => {
+    if (closed) return;
+    closed = true;
+    if (household) closeQuietly("household", () => household.close());
+    closeQuietly("engine", () => engine.close());
+  };
+  const forceExit = setTimeout(() => { closeStores(); process.exit(0); }, 4000);
+  forceExit.unref?.();
+  const closeServer = (label, srv) => new Promise((resolve) => {
     if (!srv) return resolve();
-    try { srv.close(() => resolve()); } catch { resolve(); }
+    try { srv.close(() => resolve()); } catch (err) { log(`${label} 关闭失败:`, String(err)); resolve(); }
   });
-  Promise.all([closeServer(httpServer), closeServer(remoteMcpServer)]).finally(() => {
-    clearTimeout(forceExit);
-    try { household?.close(); } catch {}
-    try { engine.close(); } catch {}
-    process.exit(0);
-  });
+  Promise.all([closeServer("HTTP", httpServer), closeServer("Remote MCP", remoteMcpServer)])
+    .finally(() => { clearTimeout(forceExit); closeStores(); process.exit(0); });
 }
 process.once('SIGTERM', () => shutdown('SIGTERM'));
 process.once('SIGINT', () => shutdown('SIGINT'));

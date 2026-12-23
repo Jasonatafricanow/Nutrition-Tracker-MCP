@@ -194,5 +194,5 @@ export function createHousehold({configPath,dir,engineFactory,primaryEngine=null
     return {ok:true,memberId,signal,lastMentioned:day};
   };
   return {members,primary,assistantName,member,memberTool,syncSupplementFromDose,logObservation,observations,context,acknowledge,stock,kitchen,timeline,shareLabelFoods,
-    close(){for(const [id,e] of engines)if(id!==primary)e.close();try{database.exec('PRAGMA wal_checkpoint(TRUNCATE)');}catch{}database.close();}};
+    close(){for(const [id,e] of engines)if(id!==primary)e.close();try{database.exec('PRAGMA wal_checkpoint(TRUNCATE)');}catch(err){console.error('[Nutrition Tracker MCP] household WAL checkpoint failed:',String(err));}database.close();}};
 }

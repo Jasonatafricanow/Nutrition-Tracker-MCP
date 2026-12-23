@@ -85,7 +85,7 @@ export function startRemoteMcp({makeServer,config=process.env,log=console.error}
       if(!res.headersSent) res.status(500).json({error:'MCP request failed'});
       else if(!res.writableEnded)res.end();
     }finally{
-      if(mcp) await mcp.close().catch(()=>{});
+      if(mcp) await mcp.close().catch((err)=>log('Remote MCP close failed:',String(err)));
       --active;
     }
   });

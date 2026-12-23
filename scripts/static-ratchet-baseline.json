@@ -1,11 +1,7 @@
 {
   "version": 1,
   "maxUselessCatches": 0,
-  "emptyCatches": {
-    "engine.js": 3,
-    "household.js": 1,
-    "server.js": 5
-  },
+  "emptyCatches": {},
   "defaultMaxFileLines": 450,
   "maxFileLines": {
     "agent-interface.js": 216,
@@ -13,7 +9,14 @@
     "amounts.js": 50,
     "clients.js": 80,
     "compact-agent-workflow.js": 16,
-    "engine.js": 2088,
+    "engine-foods.js": 216,
+    "engine-meals.js": 225,
+    "engine-photo.js": 176,
+    "engine-recipes.js": 234,
+    "engine-schema.js": 228,
+    "engine-supplements.js": 119,
+    "engine-tools-schema.js": 421,
+    "engine.js": 747,
     "everyday-agent-workflow.js": 59,
     "everyday-interface.js": 214,
     "everyday-packs.js": 120,
