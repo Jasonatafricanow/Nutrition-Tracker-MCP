@@ -1,5 +1,7 @@
 # Nutrition Tracker MCP
 
+[LLM Guide](llms.txt)
+
 [![GitHub Release](https://img.shields.io/github/v/release/Jasonatafricanow/Nutrition-Tracker-MCP?style=flat-square&color=0284C7)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/releases)
 [![Official MCP Registry](https://img.shields.io/badge/MCP%20Registry-Official-0A66C2?style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Jasonatafricanow%2Fnutrition-tracker-mcp/versions/latest)
 [![Glama](https://img.shields.io/badge/Glama-Claimed%20%C2%B7%20License%20A-2563EB?style=flat-square)](https://glama.ai/mcp/servers/@Jasonatafricanow/Nutrition-Tracker-MCP)
@@ -39,6 +41,8 @@ docker run --rm -i -v nutrition-data:/data \
   ghcr.io/jasonatafricanow/nutrition-tracker-mcp:5.7.0
 ```
 
+> **Stdio vs. detached HTTP containers**: `server.js` auto-detects piped stdin (`-i`) and attaches MCP stdio automatically. For detached HTTP-only dashboard/webhook containers (`docker run -d` or `compose.remote.yml`), pass `--no-stdio` (`node server.js --no-stdio`).
+
 **Option 2 — Run from source (Node.js 22.13+):**
 
 ```sh
@@ -77,7 +81,9 @@ Wire into **Claude Desktop**, **Cursor**, **Claude Code**, or **Gemini CLI**:
 | `nutrition_execute` | `photo_confirm` | Save a staged image estimate **only after explicit user approval** |
 | `nutrition_execute` | `photo_discard` | Dismiss an unconfirmed photo draft when the user decides not to log it |
 
-The canonical parameter contract, member rules, and provenance boundaries live in **[Agent contract (中文)](docs/AGENT_CONTRACT_ZH.md)**. Optional household packs (`NUTRITION_EVERYDAY_PACKS=kitchen,meds` or `all`) and legacy `compact`/`full` surfaces are documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The canonical parameter contract, member rules, and provenance boundaries live in **[Agent contract (中文)](docs/AGENT_CONTRACT_ZH.md)**.
+
+> **Why static scanners report 49 tools while runtime exposes 2 by default**: `server.js` contains conditional `mcp.registerTool(...)` branches for three opt-in surfaces (`MCP_TOOL_SURFACE`). By default (`everyday`), only **2 tools** (`nutrition_query` + `nutrition_execute`) are registered at runtime. Opt-in `compact` exposes 2 v5.4 compatibility tools, and opt-in `full` (+ optional `HOUSEHOLD_CONFIG`) exposes 47 low-level engine/household/USDA maintenance tools (`2 + 47 = 49` unique static definitions across branches, 47 disabled by default). Optional household packs (`NUTRITION_EVERYDAY_PACKS=kitchen,meds` or `all`) and legacy `compact`/`full` surfaces are documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ---
 

@@ -1,23 +1,62 @@
 # Nutrition Tracker MCP
 
-> Local-first, agent-first household nutrition and health ledger backed by SQLite, with traceable meal corrections, idempotent receipts, photo-estimate confirmation workflow, and a local dashboard.
+> Local-first, agent-first household nutrition and everyday health ledger (`v5.7.0`) backed by Node.js built-in `node:sqlite`, featuring a 2-tool everyday MCP contract, audited meal revisions, idempotent receipts, two-step photo approval, and a local web dashboard.
 
-## Core Design
+In the `Jasonatafricanow` 5-layer local-first personal AI stack (`L0`–`L4`), Nutrition Tracker MCP is an **L4 Personal & Household Domain Ledger**. It runs completely standalone via Docker or Node.js `>=22.13` (dashboard on `127.0.0.1:3456`) or composes in [Agent-WorkBench](https://github.com/Jasonatafricanow/Agent-WorkBench) alongside `Statebar-mcp`, `miband-mcp` (via `/api/health-webhook`), and `facetide-mcp` (read-only 7/30-day reports).
+**Non-Goals**: No embedded LLM, no medical/dietary diagnosis, no auto-logging of meal photos (and original images are never retained), and not an untrusted multi-tenant SaaS (`memberId` labels family records under one trusted NAS credential).
 
-- **Compact 2-tool default surface (`MCP_TOOL_SURFACE=everyday`)**: `nutrition_query` (focused read-only summaries, meals, local foods) and `nutrition_execute` (idempotent meal logging, revisions, health observations, staged photo confirmation). Optional packs (`plan`, `library`, `kitchen`, `meds`, `workouts`) opt in via `NUTRITION_EVERYDAY_PACKS`.
-- **Corrections, not silent overwrites**: Every edit preserves revision history and `requestId` idempotency; photo estimates are staged first and committed only after explicit user confirmation.
-- **Unknown stays unknown**: Missing measurement days are never zero-filled and never silently enter metabolic TDEE calibration.
-- **Zero-cloud SQLite + local dashboard**: Uses Node.js >=22.13 built-in `node:sqlite`, zero external DB required, local dashboard on `http://127.0.0.1:3456`.
+## Core Capabilities & Contract Surface
 
-## Quickstart & Registry
+- **2-tool default MCP surface (`MCP_TOOL_SURFACE=everyday`, `everyday-interface.js` + `everyday-packs.js`)**:
+  - `nutrition_query` (core default **3 reads**: `summary`, `meals`, `foods`) and `nutrition_execute` (core default **6 writes**: `meal`, `correct`, `health`, `photo_stage`, `photo_confirm`, `photo_discard`).
+  - Opt-in household packs via `NUTRITION_EVERYDAY_PACKS` (`plan`, `library`, `kitchen`, `meds`, `workouts`, or `all` up to **13 reads + 16 writes**); unknown pack names fail fast at startup, and disabled packs are omitted from discovery, prompts, and dispatch.
+  - Opt-in compatibility profiles: `MCP_TOOL_SURFACE=compact` (v5.4: 12 reads + 18 writes) and `full` (raw `engine.js` `TOOL_DEFS` catalog: 39 engine tools + 3 workflow/USDA helpers + 5 household tools = `47` additional opt-in tools; static AST scanners count `49` unique definitions across conditional branches, while default `everyday` registers only `2`). MCP prompts: `nutrition_agent_workflow`, `estimate_meal_photo`.
+- **Ledger & provenance invariants (`engine.js`, `photo-estimation.js`)**: Corrections update the original meal with revision history (`expectedRevision`) and refuse ambiguous matches; every write uses `requestId` / source-event idempotency (conflicting payload replays reject); photo estimates require `photo_stage` → explicit user approval → `photo_confirm`; missing days stay unknown (never zero-filled or fed into TDEE calibration).
+- **HTTP dashboard, webhooks & opt-in Remote MCP (`server.js`, `remote-mcp.js`)**: Local Express dashboard on `:3456` with strict `Host`/`Origin` CSRF checks and token-gated `/api/{health,dose,symptom,workout}-webhook`; stateless Remote Streamable HTTP MCP on `:3457` is **off by default** (`MCP_HTTP_ENABLED=1` + `>=32-byte` `MCP_HTTP_TOKEN`).
+- **Registry & Trust**: Official MCP Registry `io.github.Jasonatafricanow/nutrition-tracker-mcp` (`ghcr.io/jasonatafricanow/nutrition-tracker-mcp:5.7.0`) · [M8ven](https://m8ven.ai/mcp/jasonatafricanow/nutrition-tracker-mcp) · [Glama](https://glama.ai/mcp/servers/@Jasonatafricanow/Nutrition-Tracker-MCP).
 
-- Run via Docker (GHCR): `docker run --rm -i -v nutrition-data:/data ghcr.io/jasonatafricanow/nutrition-tracker-mcp:5.7.0`
-- Or from source (Node.js >=22.13): `git clone https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP.git && cd Nutrition-Tracker-MCP && npm ci && node server.js`
-- Official MCP Registry ID: `io.github.Jasonatafricanow/nutrition-tracker-mcp`
-- M8ven Trust Index: https://m8ven.ai/mcp/jasonatafricanow/nutrition-tracker-mcp
-- Glama Listing: https://glama.ai/mcp/servers/@Jasonatafricanow/Nutrition-Tracker-MCP
+## Reading Guide (Start Here by Question)
+
+- **Authority Order**: Root `*.js` source code (`server.js`, `engine.js`, `everyday-interface.js`, `everyday-packs.js`) → `test/*.test.js` & `package.json` → `ARCHITECTURE.md` & `AGENTS.md` → `docs/AGENT_CONTRACT_ZH.md` & `docs/DEPLOYMENT.md` → historical v5.2–v5.4 docs & `docs/archive/`.
+- Want the 1-page module dependency map, intent tables, and pitfalls? → Read [ARCHITECTURE.md](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/ARCHITECTURE.md).
+- Want hard coding rules, 2-surface limit, XSS/CSRF boundaries, and static LOC ratchets? → Read [AGENTS.md](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/AGENTS.md).
+- Want the canonical `everyday` parameter contract, pack matrix, and member rules? → Read [docs/AGENT_CONTRACT_ZH.md](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/AGENT_CONTRACT_ZH.md) and [docs/EVERYDAY_AGENT_SURFACE_ZH.md](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/EVERYDAY_AGENT_SURFACE_ZH.md).
+- Want two-step vision photo staging & confirmation rules? → Read [docs/PHOTO_ESTIMATION_PROTOCOL.md](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/PHOTO_ESTIMATION_PROTOCOL.md).
+- Want Docker ports (`3456`/`3457`), household NAS setup, or Remote Streamable HTTP security? → Read [docs/DEPLOYMENT.md](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/DEPLOYMENT.md), [docs/HOUSEHOLD_LIGHTWEIGHT_ZH.md](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/HOUSEHOLD_LIGHTWEIGHT_ZH.md), and [docs/REMOTE_MCP_DEPLOYMENT_ZH.md](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/REMOTE_MCP_DEPLOYMENT_ZH.md).
+- **Do-Not-Confuse / Trap Warnings**:
+  - **Archived & pre-v5.5 docs**: `docs/archive/README_pre_v5_5.md`, `docs/AGENT_WORKFLOWS.md`, and `docs/AGENT_RUNTIME.md` document pre-v5.5 low-level `full`-surface tools (`get_agent_context`, `log_meal_items`, `stage_photo_estimate`). Do **not** call those under the default `everyday` surface.
+  - **Core vs `all` packs**: `everyday` exposes **3 reads + 6 writes** by default; the extra kitchen/plan/meds/workouts intents only appear when enabled via `NUTRITION_EVERYDAY_PACKS` (or scoped remote clients).
+  - **Single store rule**: Never add a 3rd MCP surface or a parallel inventory DB; extend `engine.js` / `home-stock.js` / `kitchen.js`.
+
+## Quickstart & Verification
+
+- Run published GHCR container (stdio MCP auto-detected with `-i`; pass `--no-stdio` for detached HTTP-only `docker run -d` / `compose.remote.yml`): `docker run --rm -i -v nutrition-data:/data ghcr.io/jasonatafricanow/nutrition-tracker-mcp:5.7.0`
+- Run from source (Node.js `>=22.13`): `npm ci && npm start` (dashboard `http://127.0.0.1:3456`; MCP stdio via `node server.js`; demo data via `npm run demo`)
+- Offline verification (`186` zero-mock black-box tests + static ratchet):
+  ```bash
+  npm ci
+  npm run lint:ratchet && npm test
+  ```
 
 ## Documentation
 
 - [README](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/README.md)
 - [One-Page Architecture Map](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/ARCHITECTURE.md)
+- [Agent & Contributor Rules (AGENTS.md)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/AGENTS.md)
+- [Canonical Everyday Agent Contract (ZH)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/AGENT_CONTRACT_ZH.md)
+- [Deployment, Docker Ports & Tool Surfaces](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/DEPLOYMENT.md)
+- [Everyday Surface & Pack Reduction Rationale (ZH)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/EVERYDAY_AGENT_SURFACE_ZH.md)
+- [Photo Estimation & Two-Step Approval Protocol](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/PHOTO_ESTIMATION_PROTOCOL.md)
+- [Household NAS Lightweight Deployment (ZH)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/HOUSEHOLD_LIGHTWEIGHT_ZH.md)
+- [Remote Streamable HTTP MCP Security Guide (ZH)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/REMOTE_MCP_DEPLOYMENT_ZH.md)
+- [Install & Platform Agent Setup (ZH)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/INSTALL_AND_AGENT_SETUP_ZH.md)
+- [Dashboard UI Design Rules (`DESIGN.md`)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/DESIGN.md)
+
+## Optional
+
+- [Photo Estimation Benchmark Notes](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/PHOTO_BENCHMARK.md)
+- [Agent-First Product Strategy (ZH)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/PRODUCT_STRATEGY_AGENT_FIRST_ZH.md)
+- [Project Record — Scope Reduction Log (ZH)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/PROJECT_RECORD_ZH.md)
+- [Historical v5.2 Low-Level Workflow Notes (archive ref only)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/AGENT_WORKFLOWS.md)
+- [Pre-v5.5 Archived README (archive ref only)](https://github.com/Jasonatafricanow/Nutrition-Tracker-MCP/blob/main/docs/archive/README_pre_v5_5.md)
+- [Portfolio Master Guide (Jasonatafricanow)](https://github.com/Jasonatafricanow/Jasonatafricanow/blob/main/llms.txt)

@@ -3,6 +3,7 @@
 services:
   nutrition-mcp:
     build: .
+    command: ["node", "server.js", "--no-stdio"]
     restart: unless-stopped
     environment:
       # Set HOST=0.0.0.0 and uncomment the 3456 port mapping below to expose the
